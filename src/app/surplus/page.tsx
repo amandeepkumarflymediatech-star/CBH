@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import MainHeader from '@/components/header/MainHeader';
 import CartDrawer from '@/components/cart/CartDrawer';
 import CustomProductRequestModal from '@/components/common/CustomProductRequestModal';
@@ -17,9 +18,17 @@ import {
   X,
   Package,
   ChevronRight,
-  Sparkles
+  CheckCircle2,
+  Clock
 } from 'lucide-react';
-import { formatINR, clampQty } from '@/lib/rfq-calculator';
+import {
+  formatINR,
+  clampQty,
+  MIN_QTY_PCS,
+  MIN_QTY_KGS,
+  getDefaultQty,
+  getQtyStep,
+} from '@/lib/rfq-calculator';
 import { showSuccessAlert } from '@/lib/swal';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
 import { useCurrency } from '@/components/common/CurrencyProvider';
@@ -30,16 +39,20 @@ interface FormattedSurplusLot {
   sku: string;
   title: string;
   category: string;
+  standard: string;
+  grade: string;
   spec: string;
   location: string;
   weight: string;
   totalWeightKg: number;
   stockPcs: number;
+  weightPerPcKg: number;
   marketRate: number;
   clearanceRate: number;
-  clearancePieceRate?: number;
+  clearancePieceRate: number;
   discount: number;
   status: string;
+  imageUrl: string;
   isDynamic?: boolean;
   product?: Product;
 }
@@ -83,7 +96,8 @@ export default function SurplusPage() {
         // 1. Process Live Dynamic Products marked with isSurplus = 1
         if (prodRes && prodRes.success && Array.isArray(prodRes.data)) {
           prodRes.data.forEach((p: Product) => {
-            const weightKg = p.stockKg || (p.stockPcs * (p.weightPerPcKg || 0.05));
+            const weightPerPc = p.weightPerPcKg || 0.05;
+            const weightKg = p.stockKg || (p.stockPcs * weightPerPc);
             const marketKg = p.originalPricePerKg && p.originalPricePerKg > p.pricePerKg
               ? p.originalPricePerKg
               : Math.round(p.pricePerKg * 1.55);
@@ -94,16 +108,20 @@ export default function SurplusPage() {
               sku: p.sku,
               title: p.name,
               category: p.category || 'Surplus Fasteners',
+              standard: p.standard || 'DIN 933',
+              grade: p.grade || '8.8',
               spec: `${p.sizeFormatted || `${p.diameter}x${p.lengthMm}mm`} • ${p.finish} • Grade ${p.grade}`,
               location: p.brand === 'Vendor' ? 'Vendor Consignment Depot' : 'Hazira Regional Hub, Gujarat',
               weight: `${(weightKg / 1000).toFixed(2)} MT (${(p.stockPcs || 1000).toLocaleString()} Pcs)`,
               totalWeightKg: weightKg,
               stockPcs: p.stockPcs || 1000,
+              weightPerPcKg: weightPerPc,
               marketRate: marketKg,
               clearanceRate: p.pricePerKg,
-              clearancePieceRate: p.pricePerPiece,
+              clearancePieceRate: p.pricePerPiece || +(p.pricePerKg * weightPerPc).toFixed(4),
               discount: p.surplusDiscountPct || 40,
               status: p.stockPcs > 0 ? 'AVAILABLE' : 'ALLOCATED',
+              imageUrl: p.imageUrl || '/assets/bolt_zinc.jpg',
               isDynamic: true,
               product: p,
             });
@@ -133,23 +151,30 @@ export default function SurplusPage() {
               const totalPcs = Number(sl.excessQtyPcs) || 10000;
               const estWeightPerPc = totalKg / Math.max(1, totalPcs);
               const clRateKg = Number(sl.clearancePriceKg) || 110;
-              const clPieceRate = +(clRateKg * estWeightPerPc).toFixed(2);
+              const clPieceRate = Number(sl.pricePerPiece) > 0
+                ? Number(sl.pricePerPiece)
+                : +(clRateKg * estWeightPerPc).toFixed(4);
 
               dynamicLots.push({
                 id: sl.sku || `LOT-${sl.id}`,
+                productId: sl.sourceProductId,
                 sku: sl.sku || `LOT-${sl.id}`,
                 title: sl.name,
                 category: lotCat,
+                standard: sl.standard || 'DIN 933',
+                grade: sl.grade || 'High Tensile',
                 spec: sl.grade ? `${sl.standard} • Grade ${sl.grade}` : sl.standard,
                 location: sl.locationHub || 'Central Clearance Yard',
                 weight: `${(totalKg / 1000).toFixed(2)} MT (${totalPcs.toLocaleString()} Pcs)`,
                 totalWeightKg: totalKg,
                 stockPcs: totalPcs,
+                weightPerPcKg: estWeightPerPc,
                 marketRate: Number(sl.regularPriceKg) || Math.round(clRateKg * 1.5),
                 clearanceRate: clRateKg,
                 clearancePieceRate: clPieceRate,
                 discount: Number(sl.clearanceDiscountPct) || 35,
                 status: sl.isActive ? 'AVAILABLE' : 'ALLOCATED',
+                imageUrl: sl.imageUrl || '/assets/bolt_zinc.jpg',
                 isDynamic: true,
               });
             }
@@ -202,16 +227,40 @@ export default function SurplusPage() {
     });
   }, [lots, searchQuery, selectedCategory]);
 
+  const [cardUnits, setCardUnits] = useState<Record<string, GlobalUnit>>({});
+  const [cardQtys, setCardQtys] = useState<Record<string, number>>({});
+
+  const getLotUnit = (lotId: string): GlobalUnit => cardUnits[lotId] || globalUnit;
+
+  const getLotQty = (lotId: string): number => {
+    const unit = getLotUnit(lotId);
+    const q = cardQtys[lotId];
+    return q !== undefined ? q : getDefaultQty(unit);
+  };
+
+  const handleLotUnitToggle = (lotId: string, nextUnit: GlobalUnit) => {
+    setCardUnits((prev) => ({ ...prev, [lotId]: nextUnit }));
+    setCardQtys((prev) => ({ ...prev, [lotId]: getDefaultQty(nextUnit) }));
+  };
+
+  const handleLotQtyAdjust = (lotId: string, delta: number) => {
+    const unit = getLotUnit(lotId);
+    const cur = getLotQty(lotId);
+    const step = getQtyStep(unit, cur);
+    const next = clampQty(cur + delta * step, unit);
+    setCardQtys((prev) => ({ ...prev, [lotId]: next }));
+  };
+
   // Claim Lot Allocation & Add Directly to RFQ Cart Drawer
   const handleClaimLot = async (lot: FormattedSurplusLot) => {
-    const isPcs = globalUnit === 'PCS';
+    const activeUnit = getLotUnit(lot.id);
+    const isPcs = activeUnit === 'PCS';
     const unitRate = isPcs
-      ? (lot.clearancePieceRate || +(lot.clearanceRate * 0.05).toFixed(2))
+      ? (lot.clearancePieceRate || +(lot.clearanceRate * lot.weightPerPcKg).toFixed(4))
       : lot.clearanceRate;
 
-    const rawQty = isPcs ? Math.min(lot.stockPcs || 1000, 1000) : 50;
-    const qty = clampQty(rawQty, globalUnit);
-    const weightPerPc = lot.product?.weightPerPcKg || (lot.totalWeightKg / Math.max(1, lot.stockPcs)) || 0.05;
+    const qty = clampQty(getLotQty(lot.id), activeUnit);
+    const weightPerPc = lot.weightPerPcKg || 0.05;
     const totalWeight = isPcs ? qty * weightPerPc : qty;
 
     const newItem: RfqLineItem = {
@@ -220,7 +269,7 @@ export default function SurplusPage() {
       sku: lot.sku || lot.id,
       name: `${lot.title} [SURPLUS LOT -${lot.discount}%]`,
       standard: lot.spec,
-      unit: globalUnit,
+      unit: activeUnit,
       unitRate: unitRate,
       quantity: qty,
       weightPerPcKg: weightPerPc,
@@ -251,16 +300,22 @@ export default function SurplusPage() {
     setIsCartOpen(true);
     showSuccessAlert(
       'Surplus Lot Added to Quote!',
-      `${lot.title} allocated at factory clearance tariff (${formatINR(unitRate)} / ${globalUnit}). Proforma quote ready in cart.`,
+      `${lot.title} allocated at factory clearance tariff (${formatINR(unitRate)} / ${activeUnit}). Proforma quote ready in cart.`,
       2500
     );
+  };
+
+  const handleGlobalUnitChange = (u: GlobalUnit) => {
+    setGlobalUnit(u);
+    setCardUnits({});
+    setCardQtys({});
   };
 
   return (
     <main className="bg-slate-50 min-h-screen flex flex-col antialiased">
       <MainHeader
         unit={globalUnit}
-        onUnitToggle={(u) => setGlobalUnit(u)}
+        onUnitToggle={handleGlobalUnitChange}
         cartCount={cartItems.length}
         onOpenCart={() => setIsCartOpen(true)}
       />
@@ -328,7 +383,7 @@ export default function SurplusPage() {
             <div className="flex bg-black/40 p-0.5 rounded-lg border border-white/10 self-start md:self-auto shrink-0">
               <button
                 type="button"
-                onClick={() => setGlobalUnit('PCS')}
+                onClick={() => handleGlobalUnitChange('PCS')}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition-all ${
                   globalUnit === 'PCS' ? 'bg-[#FF6B00] text-white shadow-xs' : 'text-slate-300 hover:text-white'
                 }`}
@@ -337,7 +392,7 @@ export default function SurplusPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setGlobalUnit('KGS')}
+                onClick={() => handleGlobalUnitChange('KGS')}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition-all ${
                   globalUnit === 'KGS' ? 'bg-[#FF6B00] text-white shadow-xs' : 'text-slate-300 hover:text-white'
                 }`}
@@ -415,15 +470,15 @@ export default function SurplusPage() {
           )}
         </div>
 
-        {/* Lots Grid */}
+        {/* Lots Grid (Product-Card Layout matching /products) */}
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="bg-white rounded-xl border border-slate-200 p-4 h-48 animate-pulse" />
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+              <div key={i} className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 h-80 animate-pulse" />
             ))}
           </div>
         ) : filteredLots.length === 0 ? (
-          <div className="bg-white rounded-xl border-2 border-dashed border-slate-200 p-8 text-center space-y-2.5">
+          <div className="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center space-y-2.5">
             <Package size={32} className="mx-auto text-slate-400" />
             <h3 className="text-sm font-bold text-slate-800">No surplus lots matched your search</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
@@ -441,82 +496,230 @@ export default function SurplusPage() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
             {filteredLots.map((lot) => {
-              const isPcs = globalUnit === 'PCS';
-              const displayRate = isPcs
-                ? (lot.clearancePieceRate || +(lot.clearanceRate * 0.05).toFixed(2))
-                : lot.clearanceRate;
+              const currentUnit = getLotUnit(lot.id);
+              const currentQty = getLotQty(lot.id);
+              const isPcs = currentUnit === 'PCS';
+              const minQty = isPcs ? MIN_QTY_PCS : MIN_QTY_KGS;
 
-              const altRate = isPcs
-                ? lot.clearanceRate
-                : (lot.clearancePieceRate || +(lot.clearanceRate * 0.05).toFixed(2));
+              const pieceRate =
+                lot.clearancePieceRate || +(lot.clearanceRate * lot.weightPerPcKg).toFixed(4);
+              const displayRate = isPcs ? pieceRate : lot.clearanceRate;
+              const altRate = isPcs ? lot.clearanceRate : pieceRate;
+              const marketPieceRate = +(lot.marketRate * lot.weightPerPcKg).toFixed(4);
+              const marketDisplayRate = isPcs ? marketPieceRate : lot.marketRate;
+              const isAvailable = lot.status === 'AVAILABLE';
+
+              const imageBlock = (
+                <div className="relative w-full h-32 sm:h-36 md:h-40 bg-white rounded-xl p-1 sm:p-1.5 transition-transform group-hover:scale-102 duration-200 overflow-hidden flex items-center justify-center">
+                  <Image
+                    src={lot.imageUrl || '/assets/bolt_zinc.jpg'}
+                    alt={lot.title}
+                    fill
+                    unoptimized={Boolean(lot.imageUrl && lot.imageUrl.startsWith('http'))}
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    className="object-contain p-0.5"
+                    onError={(e) => {
+                      try {
+                        (e.target as HTMLImageElement).src = '/assets/bolt_zinc.jpg';
+                      } catch {}
+                    }}
+                  />
+                  {/* CBH Brand Watermark - Transparent & Center */}
+                  <div
+                    className="absolute inset-0 pointer-events-none flex items-center justify-center z-10 select-none"
+                    style={{ opacity: 0.28 }}
+                  >
+                    <img
+                      src="/assets/cbh-watermark.png"
+                      alt=""
+                      className="w-12 sm:w-18 max-w-[50%] h-auto object-contain"
+                      style={{ filter: 'drop-shadow(0 1px 3px rgba(0, 0, 0, 0.12))' }}
+                    />
+                  </div>
+                </div>
+              );
 
               return (
                 <div
                   key={lot.id}
-                  className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between"
+                  className="bg-white rounded-2xl border border-amber-300/90 ring-1 ring-amber-100 p-2.5 sm:p-4 md:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all duration-200 relative h-full"
                 >
-                  <div className="space-y-2">
-                    {/* Header Badges */}
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span
-                        className="bg-blue-50 text-[#0052CC] border border-blue-200/80 px-2 py-0.5 rounded font-mono text-[10px] font-bold truncate max-w-[170px]"
-                        title={lot.sku || lot.id}
-                      >
-                        {lot.sku || lot.id}
-                      </span>
-                      <span className="bg-orange-50 text-orange-700 border border-orange-200 px-1.5 py-0.5 rounded-full font-bold text-[10px] flex items-center gap-0.5 shrink-0">
-                        <Flame size={10} /> -{lot.discount}%
-                      </span>
-                    </div>
-
-                    {/* Lot Title */}
-                    <h3 className="font-bold text-slate-900 text-xs sm:text-sm line-clamp-2 leading-snug" title={lot.title}>
-                      {lot.title}
-                    </h3>
-
-                    {/* Spec Summary */}
-                    <p className="text-[11px] font-mono text-slate-600 truncate">
-                      {lot.spec}
-                    </p>
-
-                    {/* Depot Location */}
-                    <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                      <MapPin size={12} className="text-slate-400 shrink-0" />
-                      <span className="truncate">{lot.location}</span>
-                    </div>
-
-                    {/* Commercials Box */}
-                    <div className="bg-slate-50 rounded-lg p-2.5 border border-slate-200/80 space-y-1 text-xs">
-                      <div className="flex justify-between items-baseline">
-                        <span className="text-slate-500 text-[11px]">Stock:</span>
-                        <strong className="text-slate-800 font-mono text-xs">{lot.weight}</strong>
-                      </div>
-                      <div className="flex justify-between items-baseline">
-                        <span className="text-slate-500 text-[11px]">Standard Tariff:</span>
-                        <span className="line-through text-slate-400 font-mono text-[11px]">
-                          {formatPrice(lot.marketRate)}/Kg
+                  <div className="flex flex-col flex-1">
+                    {/* Top Badges (Standard + Surplus Discount + Stock Pill) */}
+                    <div className="flex justify-between items-center mb-1.5 gap-1 flex-wrap">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          className="bg-slate-900 text-white px-1.5 py-0.5 rounded text-[9px] sm:text-[11px] font-extrabold font-mono tracking-wider truncate max-w-[110px] sm:max-w-[130px]"
+                          title={lot.standard}
+                        >
+                          {lot.standard}
+                        </span>
+                        <span className="bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded text-[8.5px] sm:text-[10px] font-extrabold tracking-wide inline-flex items-center gap-0.5 shrink-0">
+                          <Flame size={9} /> -{lot.discount}%
                         </span>
                       </div>
-                      <div className="flex justify-between items-baseline pt-1 border-t border-slate-200">
-                        <span className="text-[11px] font-semibold text-slate-700">Clearance Rate:</span>
-                        <strong className="text-sm font-black text-orange-600 font-mono">
-                          {formatPrice(displayRate)} <span className="text-[10px] font-normal text-slate-500">/{globalUnit === 'PCS' ? 'pc' : 'kg'}</span>
+
+                      {isAvailable ? (
+                        <span className="inline-flex items-center gap-0.5 text-emerald-600 text-[8.5px] sm:text-[10px] font-bold whitespace-nowrap">
+                          <CheckCircle2 size={10} />
+                          <span className="hidden xs:inline">Ready Lot</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5 text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded text-[8px] sm:text-[10px] font-bold whitespace-nowrap">
+                          <Clock size={9} />
+                          <span>Reserved</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Product Image on Pure White Background */}
+                    {lot.productId ? (
+                      <Link href={`/product/${lot.productId}`} className="block text-center my-1 group">
+                        {imageBlock}
+                      </Link>
+                    ) : (
+                      <div className="block text-center my-1 group">{imageBlock}</div>
+                    )}
+
+                    {/* Specs Matrix Strip */}
+                    <div className="grid grid-cols-3 text-center bg-slate-50/90 rounded-lg p-1 sm:p-1.5 text-[8.5px] sm:text-[10px] font-mono border border-slate-100 mb-1.5">
+                      <div className="truncate px-0.5">
+                        <span className="text-slate-400 block text-[7.5px] sm:text-[9px] font-sans font-medium">Grade</span>
+                        <strong className="text-slate-900 truncate block" title={lot.grade}>
+                          {lot.grade}
                         </strong>
+                      </div>
+                      <div className="truncate px-0.5">
+                        <span className="text-slate-400 block text-[7.5px] sm:text-[9px] font-sans font-medium">Stock Mt</span>
+                        <strong className="text-slate-900 truncate block" title={lot.weight}>
+                          {(lot.totalWeightKg / 1000).toFixed(2)} MT
+                        </strong>
+                      </div>
+                      <div className="truncate px-0.5">
+                        <span className="text-slate-400 block text-[7.5px] sm:text-[9px] font-sans font-medium">Qty Pcs</span>
+                        <strong className="text-slate-900 truncate block">
+                          {lot.stockPcs > 999 ? `${(lot.stockPcs / 1000).toFixed(1)}k` : lot.stockPcs}
+                        </strong>
+                      </div>
+                    </div>
+
+                    {/* Title (exact 2-line height) */}
+                    <h3 className="text-[11px] sm:text-[13px] font-bold text-slate-900 line-clamp-2 h-[30px] sm:h-[34px] leading-[15px] sm:leading-[17px] mb-1.5 overflow-hidden">
+                      {lot.productId ? (
+                        <Link href={`/product/${lot.productId}`} className="hover:text-blue-700 transition-colors" title={lot.title}>
+                          {lot.title}
+                        </Link>
+                      ) : (
+                        <span title={lot.title}>{lot.title}</span>
+                      )}
+                    </h3>
+
+                    {/* SKU & Depot Micro Strip */}
+                    <div className="grid grid-cols-2 gap-1 text-[8.5px] sm:text-[10px] font-mono text-slate-600 mb-1.5">
+                      <div className="bg-slate-100/90 rounded py-0.5 px-1.5 truncate" title={lot.sku}>
+                        <strong>{lot.sku}</strong>
+                      </div>
+                      <div className="bg-slate-100/90 rounded py-0.5 px-1.5 truncate flex items-center gap-1" title={lot.location}>
+                        <MapPin size={10} className="text-slate-400 shrink-0" />
+                        <span className="truncate">{lot.location}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Actions Strip */}
-                  <div className="pt-2.5 mt-2 border-t border-slate-100">
+                  {/* Bottom Commercial Section */}
+                  <div className="mt-auto pt-2 border-t border-slate-100 space-y-1.5">
+                    {/* Dual Pricing Box */}
+                    <div className="bg-slate-50/90 rounded-lg p-1.5 sm:p-2.5 border border-slate-200/80">
+                      <div className="flex justify-between items-baseline mb-0.5 sm:mb-1 gap-1">
+                        <span className="text-[9px] sm:text-[11px] text-slate-600 font-bold">
+                          {isPcs ? 'Rate/Pc:' : 'Rate/Kg:'}
+                        </span>
+                        <div className="text-right">
+                          <span className="text-sm sm:text-lg font-black text-orange-600 font-mono">
+                            {formatPrice(displayRate)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-[8.5px] sm:text-[10px] text-slate-500 font-mono pt-0.5 sm:pt-1 border-t border-slate-200/60 gap-1">
+                        <span className="whitespace-nowrap truncate">
+                          Alt: <strong className="text-slate-700">{formatPrice(altRate)}</strong>/{isPcs ? 'kg' : 'pc'}
+                        </span>
+                        <span className="line-through text-slate-400 whitespace-nowrap shrink-0" title="Standard Tariff">
+                          {formatPrice(marketDisplayRate)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Unit Selector + Quantity Stepper */}
+                    <div className="space-y-1">
+                      <div className="grid grid-cols-2 bg-slate-100 p-0.5 rounded-lg text-xs font-bold border border-slate-200/60">
+                        <button
+                          type="button"
+                          disabled={currentUnit === 'PCS'}
+                          onClick={() => handleLotUnitToggle(lot.id, 'PCS')}
+                          className={`py-0.5 sm:py-1 rounded text-[9.5px] sm:text-[11px] font-bold transition-all text-center ${
+                            currentUnit === 'PCS'
+                              ? 'bg-white text-blue-700 shadow-xs font-black cursor-default pointer-events-none'
+                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer'
+                          }`}
+                        >
+                          Pieces
+                        </button>
+                        <button
+                          type="button"
+                          disabled={currentUnit === 'KGS'}
+                          onClick={() => handleLotUnitToggle(lot.id, 'KGS')}
+                          className={`py-0.5 sm:py-1 rounded text-[9.5px] sm:text-[11px] font-bold transition-all text-center ${
+                            currentUnit === 'KGS'
+                              ? 'bg-white text-blue-700 shadow-xs font-black cursor-default pointer-events-none'
+                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer'
+                          }`}
+                        >
+                          Weight
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between border border-slate-300 rounded-lg bg-white px-1 sm:px-2 py-0.5 sm:py-1 shadow-2xs">
+                        <button
+                          type="button"
+                          disabled={currentQty <= minQty}
+                          onClick={() => handleLotQtyAdjust(lot.id, -1)}
+                          className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center font-black text-slate-700 hover:bg-slate-100 rounded disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer text-xs sm:text-sm transition-colors"
+                          aria-label="Decrease quantity"
+                        >
+                          &minus;
+                        </button>
+
+                        <div className="flex flex-col items-center justify-center min-w-0 px-1">
+                          <span className="font-mono font-bold text-slate-900 text-[11px] sm:text-[13px] leading-tight truncate">
+                            {isPcs ? `${currentQty.toLocaleString()} Pcs` : currentQty === 0.25 ? '250g' : `${currentQty}Kg`}
+                          </span>
+                          <span className="text-[8px] sm:text-[9px] text-blue-600 font-semibold leading-none hidden xs:inline">
+                            {isPcs ? 'Min: 100' : 'Min: 250g'}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleLotQtyAdjust(lot.id, 1)}
+                          className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center font-black text-slate-700 hover:bg-slate-100 rounded cursor-pointer text-xs sm:text-sm transition-colors"
+                          aria-label="Increase quantity"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Primary Add / Claim CTA */}
                     <button
                       type="button"
                       onClick={() => handleClaimLot(lot)}
-                      className="w-full bg-[#0052CC] hover:bg-[#0747A6] text-white font-bold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                      className="w-full bg-[#0052CC] hover:bg-[#0747A6] text-white font-bold py-2 px-2.5 rounded-xl text-[11px] sm:text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
                     >
-                      <ShoppingCart size={13} />
-                      <span>Claim Lot Allocation</span>
+                      <ShoppingCart size={13} className="shrink-0" />
+                      <span className="truncate">Add to Cart</span>
                     </button>
                   </div>
                 </div>
