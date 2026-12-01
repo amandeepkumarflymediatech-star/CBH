@@ -53,7 +53,7 @@ export default function ConsultationBar() {
             </h3>
             <p className="text-sm sm:text-base text-slate-300 font-medium leading-relaxed">
               <span className="text-amber-400 font-semibold block sm:inline sm:mr-1">
-                साइज, थ्रेड पिच या टेन्साइल ग्रेड समझ नहीं आ रहा?
+                Unsure about sizing, thread pitch, or tensile grade?
               </span>
               Call our technical engineers directly or send a photo of your sample bolt / BOQ list on WhatsApp for an instant wholesale rate.
             </p>
@@ -103,7 +103,7 @@ export default function ConsultationBar() {
                   +91 98880 21000
                 </div>
                 <div className="text-[11px] text-emerald-50 truncate mt-0.5">
-                  फोटो भेजें • Photo / BOM Direct Order
+                  Photo / BOM Direct Order
                 </div>
               </div>
             </div>
@@ -128,7 +128,7 @@ export default function ConsultationBar() {
                   +91 98880 21000
                 </div>
                 <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                  सीधे बात करें • Mon-Sat 9:00 AM - 8:00 PM IST
+                  Direct Call • Mon-Sat 9:00 AM - 8:00 PM IST
                 </div>
               </div>
             </div>

@@ -84,7 +84,7 @@ export default function PhonePeModal({
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center text-white font-bold text-sm">
-              पे
+              Pe
             </div>
             <span className="font-semibold text-slate-800 text-sm">PhonePe Payment Gateway</span>
           </div>

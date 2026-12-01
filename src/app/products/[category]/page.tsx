@@ -384,12 +384,6 @@ export default function CategoryDetailPage() {
                 {resolvedCategory.name}
               </h1>
 
-              {resolvedCategory.nameHi && (
-                <p className="text-xs sm:text-sm md:text-base font-bold text-amber-400 mb-2">
-                  {resolvedCategory.nameHi}
-                </p>
-              )}
-
               <p className="text-xs sm:text-sm md:text-base text-slate-300 max-w-2xl leading-relaxed">
                 {resolvedCategory.description || resolvedCategory.tagline}
               </p>
@@ -512,12 +506,6 @@ export default function CategoryDetailPage() {
                   <h3 className="text-xs sm:text-sm lg:text-base font-extrabold text-slate-900 group-hover:text-[#0052CC] transition-colors leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
                     {sub.name}
                   </h3>
-
-                  {sub.nameHi && (
-                    <span className="block text-[10px] sm:text-xs font-bold text-amber-700 mt-1 truncate">
-                      {sub.nameHi}
-                    </span>
-                  )}
 
                   <p className="text-[10.5px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed mt-1 sm:mt-1.5">
                     {sub.description}

@@ -45,7 +45,7 @@ export default function FloatingWhatsAppWidget() {
           {/* Card Body */}
           <div className="p-4 bg-slate-50 space-y-3">
             <p className="text-xs text-slate-700 leading-relaxed font-medium">
-              नमस्ते! Need help with nut-bolt sizing, prices, or ordering? Send us a message or photo on WhatsApp.
+              Need help with nut-bolt sizing, prices, or ordering? Send us a message or photo on WhatsApp.
             </p>
 
             <a
@@ -55,7 +55,7 @@ export default function FloatingWhatsAppWidget() {
               className="flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-[#25D366] hover:bg-[#1EBE5D] text-white rounded-xl font-bold text-xs shadow-md transition-all active:scale-95"
             >
               <MessageCircle size={16} />
-              <span>Chat on WhatsApp (व्हाट्सएप करें)</span>
+              <span>Chat on WhatsApp</span>
             </a>
 
             <a

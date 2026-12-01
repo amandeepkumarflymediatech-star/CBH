@@ -7,11 +7,11 @@ import { Box, ArrowRight, CheckCircle2, Cpu, Sparkles } from 'lucide-react';
 
 export default function VirtualStoreHeroCard() {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-lg hover:shadow-xl transition-all duration-300 p-5 sm:p-6 flex flex-col justify-between">
+    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-lg hover:shadow-xl transition-all duration-300 p-4 sm:p-5 lg:p-6 h-full flex flex-col justify-between">
       {/* 1. Header: Live Status & Digital Twin Tag */}
-      <div className="flex items-center justify-between gap-2 mb-3">
+      <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0052CC] font-mono text-xs font-extrabold">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0052CC] font-mono text-[11px] sm:text-xs font-extrabold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span>3D VIRTUAL STORE</span>
           </span>
@@ -28,7 +28,7 @@ export default function VirtualStoreHeroCard() {
       {/* 2. Visual Preview Window (Clickable into 3D Store) */}
       <Link
         href="/virtual-store"
-        className="relative w-full h-52 sm:h-56 rounded-xl overflow-hidden bg-slate-900 block group border border-slate-200/80 shadow-inner no-underline cursor-pointer mb-4"
+        className="relative w-full h-44 sm:h-52 lg:h-56 rounded-xl overflow-hidden bg-slate-900 block group border border-slate-200/80 shadow-inner no-underline cursor-pointer mb-4"
       >
         <Image
           src="/assets/hero.jpg"

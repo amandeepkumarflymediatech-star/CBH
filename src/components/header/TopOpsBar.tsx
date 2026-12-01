@@ -52,7 +52,7 @@ export default function TopOpsBar() {
           <span className="hide-mobile" style={{ color: '#2C3440' }}>|</span>
           <span className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: '5px', color: '#059669' }}>
             <Factory size={13} />
-            <span>Direct Factory Wholesale (सीधे फैक्टरी रेट)</span>
+            <span>Direct Factory Wholesale</span>
           </span>
           {/* <span className="hide-tablet" style={{ color: '#2C3440' }}>|</span> */}
           {/* <span className="hide-tablet" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>

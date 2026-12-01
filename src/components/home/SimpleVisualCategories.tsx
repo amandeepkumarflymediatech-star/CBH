@@ -56,10 +56,10 @@ export default function SimpleVisualCategories() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-[#0052CC] text-xs font-bold uppercase tracking-wider mb-2">
               <Sparkles size={14} />
-              <span>WHAT WE OFFER // हम क्या बेचते हैं</span>
+              <span>WHAT WE OFFER</span>
             </div>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
-              Choose Fasteners by Type <span className="text-[#0052CC]">(तस्वीर देखकर चुनें)</span>
+              Choose Fasteners by Type
             </h2>
             <p className="text-sm text-slate-600 mt-1.5 max-w-2xl">
               Factory wholesale rates directly from manufacturer. Click any category below to view all sizes, weights, and instant prices per piece or kilogram.
@@ -117,14 +117,9 @@ export default function SimpleVisualCategories() {
 
                 {/* Titles & Description */}
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-[#0052CC] transition-colors leading-snug">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-[#0052CC] transition-colors leading-snug mb-1">
                     {cat.name}
                   </h3>
-                  {cat.nameHi && (
-                    <span className="text-xs font-bold text-amber-700 block mb-1">
-                      {cat.nameHi}
-                    </span>
-                  )}
                   <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed">
                     {cat.description || cat.tagline}
                   </p>

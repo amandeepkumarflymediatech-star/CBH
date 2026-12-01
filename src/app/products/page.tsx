@@ -1430,7 +1430,7 @@ function ProductsPageInner() {
                 <span className="tracking-wide">Direct Factory Wholesale • 100% BIS / NABL Certified</span>
               </div>
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight leading-tight">
-                All Nuts, Bolts &amp; Fasteners <span className="text-[#FF6B00]">(सभी नट-बोल्ट)</span>
+                All Nuts, Bolts &amp; Fasteners
               </h1>
               <p className="text-xs sm:text-sm text-blue-100 mt-2 leading-relaxed">
                 Direct factory supply of high-tensile Hex Bolts, Hex Nuts, Socket Cap Fasteners, Washers and Anchors. Order in <strong>Pieces (Pcs)</strong> or <strong>Kilograms (Kg)</strong> with fast doorstep delivery across India.

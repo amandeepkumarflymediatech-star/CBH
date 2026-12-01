@@ -766,11 +766,6 @@ export default function AdminCatalogSection({ initialSubTab = 'categories' }: Ad
                           <div>
                             <div className="font-extrabold text-[#0F172A] text-sm flex items-center gap-1.5 flex-wrap">
                               <span>{c.name}</span>
-                              {c.nameHi && (
-                                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                                  {c.nameHi}
-                                </span>
-                              )}
                             </div>
                             <div className="font-mono text-[11px] text-[#0052CC] truncate max-w-xs">
                               {c.link || `/products?category=${encodeURIComponent(c.name)}`}
@@ -1226,13 +1221,13 @@ export default function AdminCatalogSection({ initialSubTab = 'categories' }: Ad
 
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
-                    Hindi Subtitle (हिंदी नाम)
+                    Category Subtitle
                   </label>
                   <input
                     type="text"
                     value={catForm.nameHi}
                     onChange={(e) => setCatForm((prev) => ({ ...prev, nameHi: e.target.value }))}
-                    placeholder="e.g. हेक्स बोल्ट"
+                    placeholder="e.g. Heavy Duty Fasteners"
                     className="w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:ring-2 focus:ring-[#0052CC] outline-none"
                   />
                 </div>
@@ -1330,7 +1325,7 @@ export default function AdminCatalogSection({ initialSubTab = 'categories' }: Ad
 
                 <div>
                   <label className="text-[11px] font-bold text-slate-700 uppercase block mb-1">
-                    Sort Order (क्रम)
+                    Sort Order
                   </label>
                   <input
                     type="number"
@@ -1369,7 +1364,7 @@ export default function AdminCatalogSection({ initialSubTab = 'categories' }: Ad
               {/* Photo Upload & Preview */}
               <div className="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200">
                 <label className="text-[11px] font-bold text-slate-700 uppercase block mb-2">
-                  Category Photo (तस्वीर)
+                  Category Photo
                 </label>
                 <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center mb-2.5">
                   <div className="w-16 h-16 rounded-xl border border-slate-300 bg-white shrink-0 relative overflow-hidden flex items-center justify-center shadow-xs">

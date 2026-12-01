@@ -322,7 +322,6 @@ export default function FastenerFinder({
             <div>
               <h2 className="text-sm sm:text-base md:text-lg font-black text-slate-900 tracking-tight leading-tight flex items-center gap-2 flex-wrap">
                 <span>Find Fasteners by Size &amp; Type</span>
-                <span className="text-blue-700 text-xs sm:text-sm font-bold">(साइज अनुसार खोजें)</span>
               </h2>
               <p className="text-[11px] text-slate-500 font-medium">
                 Precision technical parameters with instant factory dispatch

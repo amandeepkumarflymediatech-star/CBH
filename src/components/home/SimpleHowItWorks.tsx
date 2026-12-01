@@ -12,10 +12,10 @@ export default function SimpleHowItWorks() {
         {/* Section Title */}
         <div className="text-center max-w-3xl mx-auto mb-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
-            <span>HOW TO ORDER // ऑर्डर करना बेहद आसान है</span>
+            <span>HOW TO ORDER</span>
           </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
-            Order in 3 Simple Steps <span className="text-emerald-700">(केवल 3 सरल कदम)</span>
+            Order in 3 Simple Steps
           </h2>
           <p className="text-sm text-slate-600 mt-2">
             No technical knowledge or engineering jargon required. Order online or simply send your handwritten list or fastener photo on WhatsApp.
@@ -30,12 +30,9 @@ export default function SimpleHowItWorks() {
             <div className="w-12 h-12 rounded-xl bg-blue-100 text-[#0052CC] flex items-center justify-center font-black text-lg mb-4">
               1
             </div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1">
+            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-2">
               Choose or Send Photo
             </h3>
-            <span className="text-xs font-bold text-[#0052CC] block mb-2">
-              सामान चुनें या फोटो भेजें
-            </span>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Browse our catalog online, OR take a picture of your sample bolt / handwritten paper list with your phone and send it on WhatsApp.
             </p>
@@ -50,12 +47,9 @@ export default function SimpleHowItWorks() {
             <div className="w-12 h-12 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center font-black text-lg mb-4">
               2
             </div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1">
+            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-2">
               Get Factory Wholesale Rate
             </h3>
-            <span className="text-xs font-bold text-orange-700 block mb-2">
-              तुरंत फैक्टरी रेट पाएं
-            </span>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Zero middlemen markups. Our team checks real-time inventory and sends you the lowest mill-direct rate per Kg or Piece in 15 minutes.
             </p>
@@ -70,12 +64,9 @@ export default function SimpleHowItWorks() {
             <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg mb-4">
               3
             </div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-1">
+            <h3 className="text-base sm:text-lg font-black text-slate-900 mb-2">
               Fast Doorstep Delivery
             </h3>
-            <span className="text-xs font-bold text-emerald-700 block mb-2">
-              सीधे आपकी दुकान या साइट पर डिलीवरी
-            </span>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               Dispatched within 24-48 hours anywhere in India via trusted fleet. Comes with genuine GST invoice and NABL 3.1 test certificate.
             </p>
@@ -96,13 +87,13 @@ export default function SimpleHowItWorks() {
             </div>
             <div>
               <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold uppercase tracking-wider mb-1">
-                <span>EASY WHATSAPP ORDERING // साइज नहीं पता?</span>
+                <span>EASY WHATSAPP ORDERING</span>
               </div>
               <h3 className="text-base sm:text-xl font-extrabold text-white">
                 Don&apos;t know the exact size? Just WhatsApp a photo!
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-xl">
-                पुराने नट-बोल्ट की फोटो या पर्ची खींचकर <strong>+91 98880 21000</strong> पर भेजें। हमारे इंजीनियर 5 मिनट में सही साइज और सबसे सस्ता फैक्टरी रेट बता देंगे।
+                Snap a photo of your sample nut/bolt or handwritten list and send it to <strong>+91 98880 21000</strong>. Our engineers will identify the exact size and share the best factory rate within 5 minutes.
               </p>
             </div>
           </div>
