@@ -346,41 +346,41 @@ export default function CategoryDetailPage() {
   }, [initialNavCategory, apiSubcategories, resolvedCategory, sampleProducts]);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] text-[#14181E] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F4F6F9] text-[#14181E] flex flex-col font-sans overflow-x-hidden">
       <MainHeader />
 
       {/* Category Hero Banner */}
-      <section className="relative bg-gradient-to-br from-[#0A192F] via-[#0F2342] to-[#121518] text-white py-7 sm:py-10 lg:py-12 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
+      <section className="relative bg-gradient-to-br from-[#0A192F] via-[#0F2342] to-[#121518] text-white py-6 sm:py-10 lg:py-12 px-3.5 sm:px-6 lg:px-8 border-b border-slate-800">
         <div className="max-w-7xl mx-auto">
           {/* Breadcrumb */}
-          <nav className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-slate-400 mb-4 sm:mb-5 font-medium">
-            <Link href="/" className="hover:text-white transition-colors">
+          <nav className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs text-slate-400 mb-3.5 sm:mb-5 font-medium min-w-0">
+            <Link href="/" className="hover:text-white transition-colors shrink-0">
               Home
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-            <Link href="/products" className="hover:text-white transition-colors">
+            <Link href="/products" className="hover:text-white transition-colors shrink-0">
               Products
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-            <span className="text-[#FF8533] font-bold truncate max-w-[220px] sm:max-w-none">{resolvedCategory.name}</span>
+            <span className="text-[#FF8533] font-bold truncate max-w-[180px] sm:max-w-none">{resolvedCategory.name}</span>
           </nav>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-center">
-            <div className="lg:col-span-8">
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 text-[11px] sm:text-xs font-bold tracking-wide border border-blue-400/30">
+            <div className="lg:col-span-8 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-2.5 sm:mb-3">
+                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-blue-500/15 text-blue-300 text-[10.5px] sm:text-xs font-bold tracking-wide border border-blue-400/30">
                   <Layers className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                   <span>{resolvedCategory.badge}</span>
                 </span>
                 {resolvedCategory.productsCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] sm:text-xs font-bold border border-emerald-400/30">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 text-[10.5px] sm:text-xs font-bold border border-emerald-400/30">
                     <PackageCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                     <span>{resolvedCategory.productsCount.toLocaleString()}+ Ready SKUs</span>
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tight text-white mb-2 leading-tight">
+              <h1 className="text-xl min-[380px]:text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tight text-white mb-2 leading-tight break-words">
                 {resolvedCategory.name}
               </h1>
 
@@ -395,10 +395,10 @@ export default function CategoryDetailPage() {
               </p>
             </div>
 
-            <div className="lg:col-span-4 w-full flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5">
+            <div className="lg:col-span-4 w-full min-w-0 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end gap-2.5">
               <Link
                 href={resolvedCategory.catalogHref}
-                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-[#0052CC] hover:bg-blue-600 text-white text-xs sm:text-sm font-bold transition-all shadow-lg shadow-blue-950/50 text-center"
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl bg-[#0052CC] hover:bg-blue-600 text-white text-xs sm:text-sm font-bold transition-all shadow-lg shadow-blue-950/50 text-center min-w-0 max-w-full"
               >
                 <span className="truncate">Browse All {resolvedCategory.name} SKUs</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -406,7 +406,7 @@ export default function CategoryDetailPage() {
 
               <Link
                 href="/products"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold transition-all border border-white/15"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 sm:py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold transition-all border border-white/15 min-w-0 max-w-full"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>Back to Full Catalog</span>
@@ -417,7 +417,7 @@ export default function CategoryDetailPage() {
       </section>
 
       {/* Quick Category Switcher Strip */}
-      <div className="bg-white border-b border-slate-200 sticky top-[54px] sm:top-[60px] lg:top-[64px] z-20">
+      <div className="bg-white border-b border-slate-200 sticky top-[68px] sm:top-[72px] z-20">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [&::-webkit-scrollbar]:hidden">
             {NAVIGATION_CATEGORIES.map((cat: NavCategoryItem) => {
@@ -443,42 +443,42 @@ export default function CategoryDetailPage() {
       </div>
 
       {/* Main Content: Subcategories in Card Format */}
-      <main className="flex-1 max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-10 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 mb-5 sm:mb-6 border-b border-slate-200 gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0052CC] mb-1">
-              <LayoutGrid className="w-3.5 h-3.5" />
+      <main className="flex-1 max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8 lg:py-10 w-full min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 mb-4 sm:mb-6 border-b border-slate-200 gap-2.5 sm:gap-3">
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#0052CC] mb-1">
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
               <span>Subcategory Directory</span>
             </div>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+            <h2 className="text-lg sm:text-xl md:text-2xl font-black text-slate-900 tracking-tight break-words">
               Subcategories in {resolvedCategory.name}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
               Select a standard, grade, or finish card below to view exact diameters, lengths, box packing, and factory rates.
             </p>
           </div>
-          <div className="self-start sm:self-auto text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3.5 py-2 rounded-xl shadow-2xs shrink-0">
+          <div className="self-start sm:self-auto text-[11px] sm:text-xs font-bold text-slate-700 bg-white border border-slate-200 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl shadow-2xs shrink-0">
             {subcategoryCards.length} Subcategories
           </div>
         </div>
 
-        {/* Subcategories Card Grid (1-col tiny mobile, 2-col mobile/small tablet, 3-col tablet/desktop) */}
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6">
+        {/* Subcategories Card Grid (1-col <360px, 2-col mobile/small tablet, 3-col tablet/desktop) */}
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 gap-2.5 min-[360px]:gap-3 sm:gap-5 lg:gap-6">
           {subcategoryCards.map((sub) => (
             <Link
               key={sub.id}
               href={sub.href}
-              className="group flex flex-col bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl hover:border-[#0052CC] transition-all duration-200 hover:-translate-y-0.5"
+              className="group flex flex-col bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-xs hover:shadow-xl hover:border-[#0052CC] transition-all duration-200 hover:-translate-y-0.5 min-w-0"
             >
               {/* Pure White Image Container with CBH Watermark */}
-              <div className="relative h-36 sm:h-44 lg:h-48 w-full bg-white border-b border-slate-100 flex items-center justify-center p-3 pt-8 sm:p-4 sm:pt-9 overflow-hidden">
+              <div className="relative h-28 min-[420px]:h-32 sm:h-44 lg:h-48 w-full bg-white border-b border-slate-100 flex items-center justify-center p-2 pt-7 sm:p-4 sm:pt-9 overflow-hidden">
                 <Image
                   src={sub.imageUrl || '/assets/bolt_zinc.jpg'}
                   alt={sub.name}
                   fill
                   unoptimized={Boolean(sub.imageUrl && sub.imageUrl.startsWith('http'))}
-                  sizes="(max-width: 419px) 100vw, (max-width: 767px) 50vw, 33vw"
-                  className="object-contain p-3 pt-8 sm:p-4 sm:pt-9 group-hover:scale-105 transition-transform duration-300"
+                  sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, 33vw"
+                  className="object-contain p-2 pt-7 sm:p-4 sm:pt-9 group-hover:scale-105 transition-transform duration-300"
                   onError={(e) => {
                     try {
                       (e.target as HTMLImageElement).src = '/assets/bolt_zinc.jpg';
@@ -494,22 +494,22 @@ export default function CategoryDetailPage() {
                   <img
                     src="/assets/cbh-watermark.png"
                     alt=""
-                    className="w-16 sm:w-20 max-w-[45%] h-auto object-contain"
+                    className="w-12 sm:w-20 max-w-[45%] h-auto object-contain"
                   />
                 </div>
 
                 {/* Spec Badge */}
                 {sub.specBadge && (
-                  <span className="absolute top-2.5 left-2.5 z-20 inline-flex items-center px-2 py-0.5 rounded-md bg-[#0052CC]/95 text-white text-[10px] sm:text-[11px] font-bold font-mono shadow-xs max-w-[85%] truncate">
+                  <span className="absolute top-2 left-2 z-20 inline-flex items-center px-1.5 sm:px-2 py-0.5 rounded-md bg-[#0052CC]/95 text-white text-[9px] sm:text-[11px] font-bold font-mono shadow-xs max-w-[calc(100%-16px)] truncate">
                     {sub.specBadge}
                   </span>
                 )}
               </div>
 
               {/* Card Body */}
-              <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="text-xs sm:text-base font-extrabold text-slate-900 group-hover:text-[#0052CC] transition-colors leading-snug line-clamp-2">
+              <div className="p-2.5 sm:p-4 lg:p-5 flex-1 flex flex-col justify-between min-w-0">
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm lg:text-base font-extrabold text-slate-900 group-hover:text-[#0052CC] transition-colors leading-snug line-clamp-2 min-h-[2rem] sm:min-h-[2.5rem]">
                     {sub.name}
                   </h3>
 
@@ -519,24 +519,24 @@ export default function CategoryDetailPage() {
                     </span>
                   )}
 
-                  <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed mt-1.5">
+                  <p className="text-[10.5px] sm:text-xs text-slate-500 line-clamp-2 leading-relaxed mt-1 sm:mt-1.5">
                     {sub.description}
                   </p>
                 </div>
 
                 {/* Bottom Card Action */}
-                <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-slate-100 flex items-center justify-between text-[10px] sm:text-xs font-bold">
-                  <span className="text-slate-500 flex items-center gap-1 truncate">
+                <div className="mt-2.5 sm:mt-4 pt-2 sm:pt-3 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px] sm:text-xs font-bold min-w-0">
+                  <span className="text-slate-500 flex items-center gap-1 truncate min-w-0">
                     {sub.familiesCount ? (
                       <>
                         <Wrench className="w-3 h-3 text-[#0052CC] shrink-0" />
-                        <span>{sub.familiesCount} Families</span>
+                        <span className="truncate">{sub.familiesCount} Families</span>
                       </>
                     ) : (
                       <>
                         <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                        <span className="hidden sm:inline">IS / DIN Certified</span>
-                        <span className="sm:hidden">Ready Stock</span>
+                        <span className="hidden sm:inline truncate">IS / DIN Certified</span>
+                        <span className="sm:hidden truncate">Ready Stock</span>
                       </>
                     )}
                   </span>
@@ -544,7 +544,7 @@ export default function CategoryDetailPage() {
                   <span className="text-[#0052CC] group-hover:text-[#0747A6] inline-flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
                     <span className="hidden sm:inline">View Sizes</span>
                     <span className="sm:hidden">Explore</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   </span>
                 </div>
               </div>
@@ -553,8 +553,8 @@ export default function CategoryDetailPage() {
         </div>
 
         {/* Bottom Direct Catalog CTA Banner */}
-        <div className="mt-8 sm:mt-10 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-xs">
-          <div>
+        <div className="mt-7 sm:mt-10 bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-xs overflow-hidden">
+          <div className="min-w-0">
             <h3 className="text-base sm:text-lg font-black text-slate-900">
               Need full technical filter matrix for {resolvedCategory.name}?
             </h3>
@@ -562,17 +562,17 @@ export default function CategoryDetailPage() {
               Filter by exact diameter (M4–M48), length, pitch, grade, and finish in our live SKU table with instant Pc / Kg rates.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto min-w-0 shrink-0">
             <Link
               href={resolvedCategory.catalogHref}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs sm:text-sm font-bold transition-colors shadow-xs text-center"
+              className="inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs sm:text-sm font-bold transition-colors shadow-xs text-center min-w-0 max-w-full"
             >
               <span className="truncate">Explore All {resolvedCategory.name}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
             </Link>
             <Link
               href="/bulk-order"
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition-colors text-center"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold transition-colors text-center shrink-0"
             >
               <span>Custom / Bulk RFQ</span>
             </Link>
