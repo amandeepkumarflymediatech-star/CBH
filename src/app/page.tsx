@@ -16,8 +16,10 @@ import CartDrawer from '@/components/cart/CartDrawer';
 import { GlobalUnit, Product, RfqLineItem } from '@/lib/types';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
 import { clampQty } from '@/lib/rfq-calculator';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 export default function HomePage() {
+  const { countryCode } = useCurrency();
   const [globalUnit, setGlobalUnit] = useState<GlobalUnit>('PCS');
   const [products, setProducts] = useState<Product[]>([]);
   const [totalProductsCount, setTotalProductsCount] = useState<number>(0);
@@ -25,10 +27,10 @@ export default function HomePage() {
   const [filterOptions, setFilterOptions] = useState<any>(null);
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
 
-  // Initial fetch: 16 featured ready-to-dispatch products + filterOptions in ~30ms
+  // Initial fetch: 16 featured ready-to-dispatch products + filterOptions in ~30ms (filtered by visitor country)
   useEffect(() => {
     setIsLoadingProducts(true);
-    fetch('/api/products/paginated?limit=16&sortBy=featured')
+    fetch(`/api/products/paginated?limit=16&sortBy=featured&country=${encodeURIComponent(countryCode)}`)
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data)) {
@@ -43,7 +45,7 @@ export default function HomePage() {
       })
       .catch((err) => console.error('Failed to load initial catalog:', err))
       .finally(() => setIsLoadingProducts(false));
-  }, []);
+  }, [countryCode]);
 
   const [cartItems, setCartItems] = useState<RfqLineItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -86,6 +88,7 @@ export default function HomePage() {
       if (filters.length && filters.length !== 'all') params.set('length', filters.length);
       if (filters.finish && filters.finish !== 'all') params.set('finish', filters.finish);
       if (filters.inStockOnly) params.set('inStockOnly', 'true');
+      if (countryCode) params.set('country', countryCode);
 
       const res = await fetch(`/api/products/paginated?${params.toString()}`);
       const data = await res.json();
@@ -102,7 +105,7 @@ export default function HomePage() {
     } finally {
       setIsLoadingProducts(false);
     }
-  }, []);
+  }, [countryCode]);
 
   // Add To Cart
   const handleAddToCart = (product: Product, qty: number, unit: GlobalUnit) => {

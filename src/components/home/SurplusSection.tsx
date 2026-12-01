@@ -16,6 +16,7 @@ import {
   TrendingDown,
   Layers,
 } from 'lucide-react';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 interface ClearanceLot {
   id: string;
@@ -34,6 +35,7 @@ interface ClearanceLot {
 }
 
 export default function SurplusSection() {
+  const { formatPrice } = useCurrency();
   const [clearanceLots, setClearanceLots] = useState<ClearanceLot[]>([]);
   const [activeLotId, setActiveLotId] = useState<string>('');
   const [claimedModal, setClaimedModal] = useState<ClearanceLot | null>(null);
@@ -235,15 +237,15 @@ export default function SurplusSection() {
                 <div className="spotlight-price-box light">
                   <div className="price-item">
                     <span className="price-lbl">Standard List Rate</span>
-                    <span className="price-old">₹ {currentLot.originalPrice} / Kg</span>
+                    <span className="price-old">{formatPrice(currentLot.originalPrice)} / Kg</span>
                   </div>
                   <div className="price-item highlight">
                     <span className="price-lbl">Clearance Rate</span>
-                    <strong className="price-clearance">₹ {currentLot.clearancePrice} <small>/ Kg</small></strong>
+                    <strong className="price-clearance">{formatPrice(currentLot.clearancePrice)} <small>/ Kg</small></strong>
                   </div>
                   <div className="price-savings">
                     <TrendingDown size={14} color="#059669" />
-                    <span>Net Savings: ₹ {currentLot.originalPrice - currentLot.clearancePrice} / Kg</span>
+                    <span>Net Savings: {formatPrice(currentLot.originalPrice - currentLot.clearancePrice)} / Kg</span>
                   </div>
                 </div>
 
@@ -284,12 +286,12 @@ export default function SurplusSection() {
                   </div>
                   <h4 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>Clearance Inquiry Logged</h4>
                   <p style={{ fontSize: '13.5px', color: '#64748B', marginTop: '6px' }}>
-                    Your request for <strong>{claimedModal.availableTonnage} MT ({claimedModal.standard})</strong> at <strong>₹{claimedModal.clearancePrice}/Kg</strong> has been forwarded directly to our Hazira Yard Dispatch Team.
+                    Your request for <strong>{claimedModal.availableTonnage} MT ({claimedModal.standard})</strong> at <strong>{formatPrice(claimedModal.clearancePrice)}/Kg</strong> has been forwarded directly to our Hazira Yard Dispatch Team.
                   </p>
                 </div>
                 <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px', fontSize: '12.5px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div><strong>Location:</strong> {claimedModal.location}</div>
-                  <div><strong>Clearance Rate:</strong> ₹{claimedModal.clearancePrice}/Kg (GST Extra)</div>
+                  <div><strong>Clearance Rate:</strong> {formatPrice(claimedModal.clearancePrice)}/Kg (GST Extra)</div>
                   <div><strong>Included Documents:</strong> NABL EN 10204 3.1 MTC + Weighment Slip</div>
                 </div>
               </div>

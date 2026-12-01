@@ -1,5 +1,6 @@
 import { query } from './db';
 import { Product } from './types';
+import { normalizeAvailableCountries } from './country-availability';
 
 let schemaExpanded = false;
 
@@ -7,6 +8,7 @@ async function ensurePriceColumnsExpanded() {
   if (schemaExpanded) return;
   try {
     const alterQueries = [
+      "ALTER TABLE products ADD COLUMN available_countries VARCHAR(500) NOT NULL DEFAULT 'ALL'",
       'ALTER TABLE products MODIFY COLUMN price_1000_pcs DECIMAL(16, 2) DEFAULT NULL',
       'ALTER TABLE products MODIFY COLUMN price_100_pcs DECIMAL(16, 2) DEFAULT NULL',
       'ALTER TABLE products MODIFY COLUMN price_per_piece DECIMAL(16, 4) NOT NULL DEFAULT 5.0000',
@@ -115,6 +117,7 @@ export async function syncProductsToMySQL(
           Number(p.surplusDiscountPct) || 0,
           p.brand || 'CBH',
           p.hsnCode || '73181500',
+          normalizeAvailableCountries(p.availableCountries),
           p.imageUrl || '/assets/bolt_zinc.jpg',
           p.drawingUrl || '',
           p.gdriveImageUrl || '',
@@ -130,7 +133,7 @@ export async function syncProductsToMySQL(
           weight_per_pc_kg, weight_per_1000_pcs_kg, price_per_piece, original_price_per_piece, price_per_kg, original_price_per_kg,
           price_100_pcs, price_1000_pcs, pcs_per_box, small_box_weight_kg, pcs_per_master_ctn, master_ctn_weight_kg,
           moq, lead_time_days, production_days, packing_days, stock_pcs, stock_kg, stock_uom, is_in_stock,
-          is_surplus, surplus_discount_pct, brand, hsn_code, image_url, drawing_url, gdrive_image_url,
+          is_surplus, surplus_discount_pct, brand, hsn_code, available_countries, image_url, drawing_url, gdrive_image_url,
           description_html, description
         ) VALUES ?
         ON DUPLICATE KEY UPDATE
@@ -149,6 +152,7 @@ export async function syncProductsToMySQL(
           price_per_kg=VALUES(price_per_kg),
           stock_pcs=VALUES(stock_pcs),
           stock_kg=VALUES(stock_kg),
+          available_countries=VALUES(available_countries),
           image_url=VALUES(image_url),
           drawing_url=VALUES(drawing_url)`,
         [rows]

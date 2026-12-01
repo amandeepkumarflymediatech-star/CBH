@@ -19,21 +19,29 @@ import {
   User,
   MapPin,
   ChevronRight,
-  Info
+  Info,
+  Globe,
+  ArrowRight
 } from 'lucide-react';
+import Link from 'next/link';
 import { getStoredUser } from '@/lib/auth';
-import { formatINR } from '@/lib/rfq-calculator';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 interface CustomProductRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialCategory?: string;
   initialSearchQuery?: string;
+  initialProductTitle?: string;
   initialDiameter?: string;
   initialLengthMm?: number | string;
   initialStandard?: string;
   initialGrade?: string;
-  sourceContext?: 'SURPLUS' | 'SURPLUS_VENDOR' | 'CATALOG' | 'CUSTOMER_PORTAL';
+  initialFinish?: string;
+  initialQuantity?: number;
+  initialQuantityUom?: 'Nos' | 'Kgs' | 'Boxes';
+  initialNotes?: string;
+  sourceContext?: 'SURPLUS' | 'SURPLUS_VENDOR' | 'CATALOG' | 'CUSTOMER_PORTAL' | 'EXPORT';
 }
 
 const CATEGORIES = [
@@ -106,12 +114,18 @@ export default function CustomProductRequestModal({
   onClose,
   initialCategory,
   initialSearchQuery,
+  initialProductTitle,
   initialDiameter,
   initialLengthMm,
   initialStandard,
   initialGrade,
+  initialFinish,
+  initialQuantity,
+  initialQuantityUom,
+  initialNotes,
   sourceContext = 'SURPLUS',
 }: CustomProductRequestModalProps) {
+  const { currency, currencySymbol, countryCode } = useCurrency();
   const [submitting, setSubmitting] = useState(false);
   const [successData, setSuccessData] = useState<{ requestNumber: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -120,16 +134,16 @@ export default function CustomProductRequestModal({
   const [category, setCategory] = useState(initialCategory || 'Hex Screws');
   const [standard, setStandard] = useState(initialStandard || 'DIN 933');
   const [grade, setGrade] = useState(initialGrade || '8.8 High Tensile');
-  const [finish, setFinish] = useState('SELF / Natural Black');
+  const [finish, setFinish] = useState(initialFinish || 'SELF / Natural Black');
   const [threadType, setThreadType] = useState('Full Thread');
   const [diameter, setDiameter] = useState(initialDiameter || 'M12');
   const [lengthMm, setLengthMm] = useState<number | string>(initialLengthMm || 50);
   const [pitchMm, setPitchMm] = useState<number | string>(1.75);
-  const [productTitle, setProductTitle] = useState('');
+  const [productTitle, setProductTitle] = useState(initialProductTitle || '');
 
   // Commercials
-  const [quantity, setQuantity] = useState<number | string>(1000);
-  const [quantityUom, setQuantityUom] = useState('Nos');
+  const [quantity, setQuantity] = useState<number | string>(initialQuantity || 1000);
+  const [quantityUom, setQuantityUom] = useState<string>(initialQuantityUom || 'Nos');
   const [targetPrice, setTargetPrice] = useState<string>('');
   const [urgencyLevel, setUrgencyLevel] = useState<'SURPLUS_IMMEDIATE' | 'STANDARD' | 'SCHEDULED'>(
     sourceContext === 'SURPLUS' || sourceContext === 'SURPLUS_VENDOR' ? 'SURPLUS_IMMEDIATE' : 'STANDARD'
@@ -137,7 +151,7 @@ export default function CustomProductRequestModal({
 
   // Drawing & Notes
   const [drawingUrl, setDrawingUrl] = useState('');
-  const [notes, setNotes] = useState(initialSearchQuery ? `Customer search term: ${initialSearchQuery}` : '');
+  const [notes, setNotes] = useState(initialNotes || (initialSearchQuery ? `Customer search term: ${initialSearchQuery}` : ''));
 
   // Contact
   const [customerName, setCustomerName] = useState('');
@@ -159,16 +173,33 @@ export default function CustomProductRequestModal({
 
   // Sync initial props when reopened
   useEffect(() => {
+    if (!isOpen) return;
+    setErrorMessage(null);
+    setSuccessData(null);
     if (initialCategory && initialCategory !== 'all') {
       setCategory(initialCategory);
     }
-    if (initialSearchQuery) {
+    if (initialProductTitle !== undefined) {
+      setProductTitle(initialProductTitle);
+    }
+    if (initialFinish) {
+      setFinish(initialFinish);
+    }
+    if (initialQuantity) {
+      setQuantity(initialQuantity);
+    }
+    if (initialQuantityUom) {
+      setQuantityUom(initialQuantityUom);
+    }
+    if (initialNotes !== undefined) {
+      setNotes(initialNotes);
+    } else if (initialSearchQuery) {
       setNotes((prev) => prev || `Search keyword: ${initialSearchQuery}`);
     }
     if (initialDiameter) {
       setDiameter(initialDiameter);
     }
-    if (initialLengthMm) {
+    if (initialLengthMm !== undefined && initialLengthMm !== null) {
       setLengthMm(initialLengthMm);
     }
     if (initialStandard) {
@@ -177,7 +208,26 @@ export default function CustomProductRequestModal({
     if (initialGrade) {
       setGrade(initialGrade);
     }
-  }, [initialCategory, initialSearchQuery, initialDiameter, initialLengthMm, initialStandard, initialGrade, isOpen]);
+    setUrgencyLevel(
+      sourceContext === 'SURPLUS' || sourceContext === 'SURPLUS_VENDOR'
+        ? 'SURPLUS_IMMEDIATE'
+        : 'STANDARD'
+    );
+  }, [
+    initialCategory,
+    initialSearchQuery,
+    initialProductTitle,
+    initialDiameter,
+    initialLengthMm,
+    initialStandard,
+    initialGrade,
+    initialFinish,
+    initialQuantity,
+    initialQuantityUom,
+    initialNotes,
+    sourceContext,
+    isOpen,
+  ]);
 
   // Check if Nut or Washer category (Length not applicable)
   const isNutOrWasher = useMemo(() => {
@@ -282,7 +332,9 @@ export default function CustomProductRequestModal({
         <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/90 shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="p-2 sm:p-2.5 bg-blue-50 text-[#0052CC] rounded-xl shrink-0">
-              {sourceContext === 'SURPLUS' || sourceContext === 'SURPLUS_VENDOR' ? (
+              {sourceContext === 'EXPORT' ? (
+                <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
+              ) : sourceContext === 'SURPLUS' || sourceContext === 'SURPLUS_VENDOR' ? (
                 <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600" />
               ) : (
                 <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#0052CC]" />
@@ -290,14 +342,18 @@ export default function CustomProductRequestModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-black text-[#0F172A] tracking-tight leading-tight">
-                {sourceContext === 'SURPLUS_VENDOR'
+                {sourceContext === 'EXPORT'
+                  ? `Export Dispatch & Container Quote (${countryCode} · ${currency})`
+                  : sourceContext === 'SURPLUS_VENDOR'
                   ? 'Sell / Liquidate Excess Inventory (Vendor Inward)'
                   : sourceContext === 'SURPLUS'
-                  ? 'Request Factory Surplus Lot'
+                  ? 'Request Surplus Stock & Clearance Rate'
                   : 'Request Custom Fastener Specification'}
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-snug">
-                {sourceContext === 'SURPLUS_VENDOR'
+                {sourceContext === 'EXPORT'
+                  ? 'Govt. One Star Export House · Sea/Air freight FOB & CIF quotations with EN 10204 3.1 MTC.'
+                  : sourceContext === 'SURPLUS_VENDOR'
                   ? 'Have dead stock or project surplus? CBH verifies and lists your lot on the certified clearance depot.'
                   : "Can't find your exact size or grade? We onboard custom tooling & clearance runs."}
               </p>
@@ -353,13 +409,26 @@ export default function CustomProductRequestModal({
               )}
 
               {/* Fastener Spec Preview Banner */}
-              <div className="p-2.5 sm:p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl">
-                <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider block mb-0.5">
-                  Specification Preview
-                </span>
-                <div className="font-mono font-extrabold text-[#0052CC] text-[11px] sm:text-xs break-all leading-snug">
-                  {productTitle || generatedTitle}
+              <div className="p-2.5 sm:p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider block mb-0.5">
+                    Specification Preview
+                  </span>
+                  <div className="font-mono font-extrabold text-[#0052CC] text-[11px] sm:text-xs break-all leading-snug">
+                    {productTitle || generatedTitle}
+                  </div>
                 </div>
+                {sourceContext === 'SURPLUS' && (
+                  <Link
+                    href="/surplus"
+                    onClick={onClose}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] shrink-0 transition-colors"
+                  >
+                    <Flame size={12} />
+                    <span>Live Surplus Depot</span>
+                    <ArrowRight size={12} />
+                  </Link>
+                )}
               </div>
 
               {/* Section 1: Fastener Type & Standard */}
@@ -527,7 +596,11 @@ export default function CustomProductRequestModal({
 
                   <div className="min-w-0">
                     <label className="block text-slate-500 font-bold mb-1 text-[11px]">
-                      {sourceContext === 'SURPLUS_VENDOR' ? 'Expected Liquidation Rate (₹)' : 'Target Rate (₹ optional)'}
+                      {sourceContext === 'SURPLUS_VENDOR'
+                        ? `Expected Liquidation Rate (${currencySymbol})`
+                        : sourceContext === 'EXPORT'
+                        ? `Target FOB / CIF Rate (${currency} ${currencySymbol})`
+                        : `Target Rate (${currencySymbol} optional)`}
                     </label>
                     <input
                       type="number"

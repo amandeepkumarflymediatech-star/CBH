@@ -6,6 +6,8 @@ import Image from 'next/image';
 import TablePagination from '@/components/common/TablePagination';
 import { Product } from '@/lib/types';
 import { formatINR } from '@/lib/rfq-calculator';
+import { getAllCountryCurrencyOptions } from '@/lib/currency';
+import { formatAvailableCountriesDisplay, normalizeAvailableCountries } from '@/lib/country-availability';
 import {
   Search,
   Plus,
@@ -416,6 +418,7 @@ export default function AdminProductsSection({
   const [selectedGrade, setSelectedGrade] = useState('all');
   const [selectedStock, setSelectedStock] = useState('all');
   const [selectedCatalog, setSelectedCatalog] = useState('all');
+  const [selectedCountry, setSelectedCountry] = useState('all');
   const [sortBy, setSortBy] = useState('default');
 
   // Pagination state
@@ -527,6 +530,11 @@ export default function AdminProductsSection({
       if (selectedGrade && selectedGrade !== 'all') params.set('grade', selectedGrade);
       if (selectedStock && selectedStock !== 'all') params.set('stockStatus', selectedStock);
       if (selectedCatalog && selectedCatalog !== 'all') params.set('surplus', selectedCatalog);
+      if (selectedCountry && selectedCountry !== 'all') {
+        params.set('country', selectedCountry);
+      } else {
+        params.set('includeAllCountries', 'true');
+      }
       if (sortBy && sortBy !== 'default') params.set('sortBy', sortBy);
 
       const res = await fetch(`/api/products?${params.toString()}`);
@@ -543,7 +551,7 @@ export default function AdminProductsSection({
     } finally {
       setIsLoadingData(false);
     }
-  }, [currentPage, itemsPerPage, debouncedSearch, selectedSubGroup, selectedStandard, selectedGrade, selectedStock, selectedCatalog, sortBy]);
+  }, [currentPage, itemsPerPage, debouncedSearch, selectedSubGroup, selectedStandard, selectedGrade, selectedStock, selectedCatalog, selectedCountry, sortBy]);
 
   useEffect(() => {
     fetchProducts();
@@ -644,6 +652,7 @@ export default function AdminProductsSection({
     surplusDiscountPct: '35',
     brand: 'CBH',
     hsnCode: '73181500',
+    availableCountries: 'ALL',
     drawingUrl: '',
     gdriveImageUrl: '',
     imageUrl: '/assets/bolt_zinc.jpg',
@@ -692,9 +701,10 @@ export default function AdminProductsSection({
       selectedStandard !== 'all' ||
       selectedGrade !== 'all' ||
       selectedStock !== 'all' ||
-      selectedCatalog !== 'all'
+      selectedCatalog !== 'all' ||
+      selectedCountry !== 'all'
     );
-  }, [debouncedSearch, selectedSubGroup, selectedStandard, selectedGrade, selectedStock, selectedCatalog]);
+  }, [debouncedSearch, selectedSubGroup, selectedStandard, selectedGrade, selectedStock, selectedCatalog, selectedCountry]);
 
   const isAllPageSelected = useMemo(() => {
     if (serverProducts.length === 0) return false;
@@ -791,6 +801,7 @@ export default function AdminProductsSection({
     setSelectedGrade('all');
     setSelectedStock('all');
     setSelectedCatalog('all');
+    setSelectedCountry('all');
     setSortBy('default');
     setCurrentPage(1);
   };
@@ -798,8 +809,8 @@ export default function AdminProductsSection({
   // Full 100% Excel Column Export
   const handleExportCSV = async () => {
     let exportItems = serverProducts;
-    if (totalCount > serverProducts.length) {
-      showToast(`Generating export for all ${totalCount.toLocaleString()} matching SKUs...`);
+    if (totalCount > serverProducts.length || selectedCountry !== 'all') {
+      showToast(`Generating export for ${totalCount.toLocaleString()} matching SKUs...`);
       try {
         const params = new URLSearchParams({ limit: 'all' });
         if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
@@ -808,6 +819,11 @@ export default function AdminProductsSection({
         if (selectedGrade !== 'all') params.set('grade', selectedGrade);
         if (selectedStock !== 'all') params.set('stockStatus', selectedStock);
         if (selectedCatalog !== 'all') params.set('surplus', selectedCatalog);
+        if (selectedCountry !== 'all') {
+          params.set('country', selectedCountry);
+        } else {
+          params.set('includeAllCountries', 'true');
+        }
         if (sortBy !== 'default') params.set('sortBy', sortBy);
 
         const res = await fetch(`/api/products?${params.toString()}`);
@@ -831,7 +847,7 @@ export default function AdminProductsSection({
       'Master Carton Packaging (Pcs)', 'Master Carton Weight (kg)',
       'MOQ', 'Lead Time Days', 'Production Days', 'Packing Days',
       'Stock Pcs', 'Stock Kg', 'Stock UOM',
-      'Brand', 'GST HSN Code', 'Drawing CAD URL', 'GDrive Image URL', 'Surplus Deal'
+      'Brand', 'GST HSN Code', 'Available Countries', 'Drawing CAD URL', 'GDrive Image URL', 'Surplus Deal'
     ];
 
     const rows = exportItems.map((p) => [
@@ -872,6 +888,7 @@ export default function AdminProductsSection({
       `"${p.stockUom || 'Nos'}"`,
       `"${p.brand || 'CBH'}"`,
       `"${p.hsnCode || '73181500'}"`,
+      `"${formatAvailableCountriesDisplay(p.availableCountries)}"`,
       `"${p.drawingUrl || ''}"`,
       `"${p.gdriveImageUrl || ''}"`,
       p.isSurplus ? `Yes (-${p.surplusDiscountPct}%)` : 'No',
@@ -1208,6 +1225,7 @@ export default function AdminProductsSection({
       packingDays: packDays,
       brand: addForm.brand || 'CBH',
       hsnCode: addForm.hsnCode || '73181500',
+      availableCountries: normalizeAvailableCountries(addForm.availableCountries),
       drawingUrl: addForm.drawingUrl,
       gdriveImageUrl: addForm.gdriveImageUrl,
       imageUrl: addForm.imageUrl || '/assets/bolt_zinc.jpg',
@@ -1561,6 +1579,23 @@ export default function AdminProductsSection({
                 <option value="all">Catalog: All</option>
                 <option value="standard">Standard</option>
                 <option value="surplus">Surplus Lots</option>
+              </select>
+
+              <select
+                value={selectedCountry}
+                onChange={(e) => {
+                  setSelectedCountry(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="shrink-0 h-8 text-xs bg-white border border-slate-200 rounded-lg px-2 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                title="Filter & Export SKUs by Country Availability (includes ALL)"
+              >
+                <option value="all">Country: All Countries</option>
+                {getAllCountryCurrencyOptions().map((c) => (
+                  <option key={c.countryCode} value={c.countryCode}>
+                    {c.flag} {c.countryName} ({c.countryCode})
+                  </option>
+                ))}
               </select>
 
               <select
@@ -2235,6 +2270,16 @@ export default function AdminProductsSection({
                       />
                     </div>
                   </div>
+
+                  <div className="admin-form-group">
+                    <label>Available Countries (ALL or Australia, UAE, India...)</label>
+                    <input
+                      type="text"
+                      placeholder="ALL (worldwide) or Australia, AU, AE"
+                      value={addForm.availableCountries}
+                      onChange={(e) => setAddForm({ ...addForm, availableCountries: e.target.value })}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -2785,6 +2830,16 @@ export default function AdminProductsSection({
                         onChange={(e) => setEditProduct({ ...editProduct, hsnCode: e.target.value })}
                       />
                     </div>
+                  </div>
+
+                  <div className="admin-form-group">
+                    <label>Available Countries (ALL or Australia, UAE, India...)</label>
+                    <input
+                      type="text"
+                      placeholder="ALL (worldwide) or Australia, AU, AE"
+                      value={editProduct.availableCountries || 'ALL'}
+                      onChange={(e) => setEditProduct({ ...editProduct, availableCountries: e.target.value })}
+                    />
                   </div>
                 </div>
               )}
@@ -4991,6 +5046,7 @@ export default function AdminProductsSection({
                               <th style={{ padding: '8px 12px', fontWeight: 700, color: '#475569' }}>Grade & Finish</th>
                               <th style={{ padding: '8px 12px', fontWeight: 700, color: '#475569' }}>Rate / Pc</th>
                               <th style={{ padding: '8px 12px', fontWeight: 700, color: '#475569' }}>Stock</th>
+                              <th style={{ padding: '8px 12px', fontWeight: 700, color: '#475569' }}>Countries</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -5114,6 +5170,19 @@ export default function AdminProductsSection({
                                   </td>
                                   <td style={{ padding: '8px 12px', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', color: '#059669', fontWeight: 700 }}>
                                     {p.stockPcs.toLocaleString()} pcs
+                                  </td>
+                                  <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
+                                    <span style={{
+                                      background: (p.availableCountries || 'ALL').toUpperCase() === 'ALL' ? '#ECFDF5' : '#EFF6FF',
+                                      color: (p.availableCountries || 'ALL').toUpperCase() === 'ALL' ? '#047857' : '#1D4ED8',
+                                      padding: '2px 6px',
+                                      borderRadius: '4px',
+                                      fontWeight: 700,
+                                      fontSize: '11px',
+                                      border: '1px solid #CBD5E1'
+                                    }}>
+                                      {formatAvailableCountriesDisplay(p.availableCountries)}
+                                    </span>
                                   </td>
                                 </tr>
                               ))}

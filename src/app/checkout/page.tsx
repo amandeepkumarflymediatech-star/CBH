@@ -24,8 +24,10 @@ import { calculateRfqSummary, formatINR, clampQty, formatQtyDisplay, MIN_QTY_PCS
 import { getStoredCart, setStoredCart } from '@/lib/cart';
 import { getStoredUser } from '@/lib/auth';
 import { showErrorAlert, showWarningAlert, showLoadingAlert } from '@/lib/swal';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 export default function CheckoutPage() {
+  const { formatPrice } = useCurrency();
   const router = useRouter();
   const [globalUnit, setGlobalUnit] = useState<GlobalUnit>('PCS');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -530,7 +532,7 @@ export default function CheckoutPage() {
                         <div className="min-w-0">
                           <span className="font-bold text-[#0F172A] block line-clamp-1">{item.name}</span>
                           <span className="text-[11px] text-slate-500 font-mono">
-                            {formatQtyDisplay(item.quantity, item.unit)} • ₹{item.unitRate}/{item.unit === 'KGS' ? 'Kg' : 'Pc'}
+                            {formatQtyDisplay(item.quantity, item.unit)} • {formatPrice(item.unitRate)}/{item.unit === 'KGS' ? 'Kg' : 'Pc'}
                           </span>
                         </div>
                       </div>
@@ -557,7 +559,7 @@ export default function CheckoutPage() {
                 <div className="flex justify-between text-slate-600">
                   <span>Freight Delivery (Pan-India):</span>
                   <span className="font-bold text-emerald-600">
-                    {summary.freightAmount === 0 ? 'FREE (Above ₹25,000)' : formatINR(summary.freightAmount)}
+                    {summary.freightAmount === 0 ? `FREE (Above ${formatPrice(25000)})` : formatINR(summary.freightAmount)}
                   </span>
                 </div>
 

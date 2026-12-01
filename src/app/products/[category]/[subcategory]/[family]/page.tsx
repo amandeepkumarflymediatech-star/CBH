@@ -10,6 +10,7 @@ import { CatalogProductFamily, TechnicalVariant } from '@/lib/catalog-types';
 import { INITIAL_FAMILIES } from '@/lib/catalog-data';
 import { RfqLineItem } from '@/lib/types';
 import { formatINR, clampQty, MIN_QTY_PCS } from '@/lib/rfq-calculator';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 import {
   ChevronRight,
   Award,
@@ -31,6 +32,7 @@ import {
 } from 'lucide-react';
 
 export default function ProductFamilyDetailPage() {
+  useCurrency();
   const params = useParams();
   const categorySlug = params?.category as string;
   const subcategorySlug = params?.subcategory as string;

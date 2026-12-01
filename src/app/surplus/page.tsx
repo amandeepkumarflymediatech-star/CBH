@@ -22,6 +22,7 @@ import {
 import { formatINR, clampQty } from '@/lib/rfq-calculator';
 import { showSuccessAlert } from '@/lib/swal';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 interface FormattedSurplusLot {
   id: string;
@@ -44,6 +45,7 @@ interface FormattedSurplusLot {
 }
 
 export default function SurplusPage() {
+  const { formatPrice, countryCode } = useCurrency();
   const [globalUnit, setGlobalUnit] = useState<GlobalUnit>('PCS');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartItems, setCartItems] = useState<RfqLineItem[]>([]);
@@ -72,8 +74,8 @@ export default function SurplusPage() {
   useEffect(() => {
     setIsLoading(true);
     Promise.all([
-      fetch('/api/products?surplus=true').then((res) => res.json()).catch(() => ({ data: [] })),
-      fetch('/api/surplus').then((res) => res.json()).catch(() => ({ data: [] }))
+      fetch(`/api/products?surplus=true&country=${encodeURIComponent(countryCode)}`).then((res) => res.json()).catch(() => ({ data: [] })),
+      fetch(`/api/surplus?country=${encodeURIComponent(countryCode)}`).then((res) => res.json()).catch(() => ({ data: [] }))
     ])
       .then(([prodRes, surplusRes]) => {
         const dynamicLots: FormattedSurplusLot[] = [];
@@ -162,7 +164,7 @@ export default function SurplusPage() {
       .finally(() => {
         setIsLoading(false);
       });
-  }, []);
+  }, [countryCode]);
 
   // Filtered Lots
   const filteredLots = useMemo(() => {
@@ -494,13 +496,13 @@ export default function SurplusPage() {
                       <div className="flex justify-between items-baseline">
                         <span className="text-slate-500 text-[11px]">Standard Tariff:</span>
                         <span className="line-through text-slate-400 font-mono text-[11px]">
-                          {formatINR(lot.marketRate)}/Kg
+                          {formatPrice(lot.marketRate)}/Kg
                         </span>
                       </div>
                       <div className="flex justify-between items-baseline pt-1 border-t border-slate-200">
                         <span className="text-[11px] font-semibold text-slate-700">Clearance Rate:</span>
                         <strong className="text-sm font-black text-orange-600 font-mono">
-                          {formatINR(displayRate)} <span className="text-[10px] font-normal text-slate-500">/{globalUnit === 'PCS' ? 'pc' : 'kg'}</span>
+                          {formatPrice(displayRate)} <span className="text-[10px] font-normal text-slate-500">/{globalUnit === 'PCS' ? 'pc' : 'kg'}</span>
                         </strong>
                       </div>
                     </div>

@@ -82,6 +82,7 @@ export interface Product {
   // Commercial & Compliance
   brand?: string;
   hsnCode?: string;
+  availableCountries?: string; // 'ALL' or comma-separated ISO country codes (e.g. 'AU,AE,IN')
 
   // Media
   imageUrl: string;
@@ -271,6 +272,13 @@ export interface SurplusLot {
   locationHub: string;
   isActive: boolean;
   imageUrl?: string | null;
+  category?: string;
+  description?: string;
+  availableCountries?: string;
+  sourceType?: 'lot' | 'catalog';
+  sourceProductId?: number;
+  pricePerPiece?: number;
+  updatedAt?: string;
 }
 
 

@@ -20,12 +20,14 @@ import { INITIAL_PRODUCTS } from '@/lib/mock-data';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
 import { getStoredUser } from '@/lib/auth';
 import { showToast, showSuccessAlert, showErrorAlert } from '@/lib/swal';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 interface RapidRFQWidgetProps {
   hideHeader?: boolean;
 }
 
 export default function RapidRFQWidget({ hideHeader = false }: RapidRFQWidgetProps) {
+  const { formatPrice } = useCurrency();
   const router = useRouter();
   const [globalUnit, setGlobalUnit] = useState<GlobalUnit>('PCS');
   const [isPaying, setIsPaying] = useState(false);
@@ -666,9 +668,9 @@ export default function RapidRFQWidget({ hideHeader = false }: RapidRFQWidgetPro
               </div>
 
               <div className="tier-milestones">
-                <span className={summary.grossAmount >= 25000 ? 'active' : ''}>₹25k (5%)</span>
-                <span className={summary.grossAmount >= 50000 ? 'active' : ''}>₹50k (15%)</span>
-                <span className={summary.grossAmount >= 100000 ? 'active' : ''}>₹1.0L (25%)</span>
+                <span className={summary.grossAmount >= 25000 ? 'active' : ''}>{formatPrice(25000)} (5%)</span>
+                <span className={summary.grossAmount >= 50000 ? 'active' : ''}>{formatPrice(50000)} (15%)</span>
+                <span className={summary.grossAmount >= 100000 ? 'active' : ''}>{formatPrice(100000)} (25%)</span>
               </div>
 
               <p className="tier-hint">
@@ -697,7 +699,7 @@ export default function RapidRFQWidget({ hideHeader = false }: RapidRFQWidgetPro
               <div className="rfq-num-row">
                 <span>Estimated Freight (Pan-India):</span>
                 <strong style={{ color: '#059669' }}>
-                  {summary.freightAmount === 0 ? 'FREE (Above ₹25,000)' : formatINR(summary.freightAmount)}
+                  {summary.freightAmount === 0 ? `FREE (Above ${formatPrice(25000)})` : formatINR(summary.freightAmount)}
                 </strong>
               </div>
               <div className="rfq-num-row">

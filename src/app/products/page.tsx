@@ -7,8 +7,12 @@ import { useSearchParams } from 'next/navigation';
 import MainHeader from '@/components/header/MainHeader';
 import CartDrawer from '@/components/cart/CartDrawer';
 import { Product, GlobalUnit, RfqLineItem } from '@/lib/types';
-import { formatINR, clampQty, formatQtyDisplay, getMinQty, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
+import { clampQty, formatQtyDisplay, getMinQty, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
+import { useCurrency } from '@/components/common/CurrencyProvider';
+import { getCurrencyForCountry } from '@/lib/currency';
+import { getCountryDisplayName } from '@/lib/country-availability';
+import ProductActionButtons from '@/components/common/ProductActionButtons';
 import {
   Search,
   CheckCircle2,
@@ -156,6 +160,7 @@ function FastenerCard({
   relatedBadge,
   badgeTone = 'blue',
 }: FastenerCardProps) {
+  const { formatPrice } = useCurrency();
   const currentPrice = currentUnit === 'PCS' ? p.pricePerPiece : p.pricePerKg;
   const pcsPerBox = Math.round(Number(p.pcsPerBox)) || 500;
   const leadDays = p.leadTimeDays || 10;
@@ -289,12 +294,12 @@ function FastenerCard({
               {currentUnit === 'PCS' ? 'Rate/Pc:' : 'Rate/Kg:'}
             </span>
             <span className="text-sm sm:text-lg font-black text-blue-700 font-mono">
-              {formatINR(currentPrice)}
+              {formatPrice(currentPrice)}
             </span>
           </div>
           <div className="flex items-center justify-between text-[8.5px] sm:text-[10px] text-slate-500 font-mono pt-0.5 sm:pt-1 border-t border-slate-200/60">
             <span className="whitespace-nowrap truncate">
-              Alt: <strong className="text-slate-700">{formatINR(currentUnit === 'PCS' ? p.pricePerKg : p.pricePerPiece)}</strong>/{currentUnit === 'PCS' ? 'kg' : 'pc'}
+              Alt: <strong className="text-slate-700">{formatPrice(currentUnit === 'PCS' ? p.pricePerKg : p.pricePerPiece)}</strong>/{currentUnit === 'PCS' ? 'kg' : 'pc'}
             </span>
             <span className="whitespace-nowrap text-slate-400 hidden xs:inline">
               {(p.weightPerPcKg * 1000).toFixed(1)}g/pc
@@ -376,16 +381,13 @@ function FastenerCard({
           </div>
         </div>
 
-        {/* Add to RFQ Button */}
-        <button
-          type="button"
-          onClick={() => onAddToCart(p)}
-          className="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-1.5 sm:py-2.5 px-2 rounded-lg text-[11px] sm:text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer"
-        >
-          <ShoppingCart size={13} />
-          <span className="sm:hidden">Add to RFQ</span>
-          <span className="hidden sm:inline">Add to RFQ Quote</span>
-        </button>
+        {/* Action Buttons: Add to Cart & Surplus */}
+        <ProductActionButtons
+          product={p}
+          variant="card"
+          onAddToCart={() => onAddToCart(p)}
+          surplusHref="/surplus"
+        />
       </div>
     </div>
   );
@@ -422,6 +424,7 @@ const MASTER_CATEGORIES: CategoryOption[] = [
 
 function ProductsPageInner() {
   const searchParams = useSearchParams();
+  const { countryCode, setCurrency } = useCurrency();
 
   const [globalUnit, setGlobalUnit] = useState<GlobalUnit>('PCS');
   const [products, setProducts] = useState<Product[]>([]);
@@ -460,6 +463,11 @@ function ProductsPageInner() {
     type: 'category' | 'subfilter';
     message: string;
     originalCategory?: string;
+  } | null>(null);
+  const [restrictedCountriesInfo, setRestrictedCountriesInfo] = useState<{
+    count: number;
+    countryCodes: string[];
+    countryNames: string[];
   } | null>(null);
 
   // Category Carousel & Modal States
@@ -563,6 +571,7 @@ function ProductsPageInner() {
       if (selectedFinish && selectedFinish !== 'all') params.set('finish', selectedFinish);
       if (inStockOnly) params.set('inStockOnly', 'true');
       if (sortBy && sortBy !== 'featured') params.set('sortBy', sortBy);
+      if (countryCode) params.set('country', countryCode);
 
       const res = await fetch(`/api/products/paginated?${params.toString()}`);
       const data = await res.json();
@@ -572,6 +581,7 @@ function ProductsPageInner() {
         setTotalCount(data.total ?? 0);
         setTotalPages(data.totalPages ?? 1);
         setAutoRelaxedInfo(data.autoRelaxed || null);
+        setRestrictedCountriesInfo(data.restrictedCountriesInfo || null);
         if (data.filterOptions) {
           setFilterOptions(data.filterOptions);
         }
@@ -597,6 +607,7 @@ function ProductsPageInner() {
     selectedFinish,
     inStockOnly,
     sortBy,
+    countryCode,
   ]);
 
   useEffect(() => {
@@ -2170,7 +2181,13 @@ function ProductsPageInner() {
                       No exact catalog match for &ldquo;{searchQuery || 'selected criteria'}&rdquo;
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3">
-                      {relatedProducts.length > 0 ? (
+                      {restrictedCountriesInfo ? (
+                        <>
+                          Found <strong className="text-slate-900 font-bold">{restrictedCountriesInfo.count}</strong> matching item{restrictedCountriesInfo.count > 1 ? 's' : ''}, currently restricted to{' '}
+                          <strong className="text-blue-700 font-bold">{restrictedCountriesInfo.countryNames.join(', ')}</strong>{' '}
+                          (not available for {getCountryDisplayName(countryCode)}).
+                        </>
+                      ) : relatedProducts.length > 0 ? (
                         <>
                           We could not find an exact catalog item with that identical name or dimension. However, we found{' '}
                           <strong className="text-slate-900 font-bold">{relatedProducts.length} related fasteners</strong>{' '}
@@ -2188,6 +2205,19 @@ function ProductsPageInner() {
 
                     {/* Action buttons inside banner */}
                     <div className="flex flex-wrap items-center gap-2.5">
+                      {restrictedCountriesInfo && restrictedCountriesInfo.countryCodes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetCode = restrictedCountriesInfo.countryCodes[0];
+                            setCurrency(getCurrencyForCountry(targetCode), targetCode);
+                          }}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <span>View in {restrictedCountriesInfo.countryNames[0]} ({restrictedCountriesInfo.countryCodes[0]})</span>
+                          <ArrowRight size={13} />
+                        </button>
+                      )}
                       {/* Smart Recovery: If search query + category conflict, 1-click search across entire catalog */}
                       {selectedCategory !== 'all' && searchQuery.trim() && (
                         <button

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Phone, CheckCircle, ShieldCheck, MessageCircle, Factory } from 'lucide-react';
 import { getStoredUser, AuthUser } from '@/lib/auth';
+import CurrencySelector from '@/components/common/CurrencySelector';
 
 export default function TopOpsBar() {
   const pathname = usePathname();
@@ -60,8 +61,9 @@ export default function TopOpsBar() {
           </span> */}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <CurrencySelector variant="topbar" />
+          <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ color: '#8896A6', fontSize: '11px' }}>Tier Status:</span>
             <span className="badge badge-vip">
               <ShieldCheck size={12} />

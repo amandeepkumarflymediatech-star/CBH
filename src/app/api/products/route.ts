@@ -2,7 +2,15 @@ import { NextResponse } from 'next/server';
 import { Product } from '@/lib/types';
 import { getProductsDb, setProductsDb, resetProductsToDefault } from '@/lib/products-db';
 import { query } from '@/lib/db';
+import { syncProductsToMySQL } from '@/lib/sync-products-mysql';
 import { resolveProductImageUrl, getWatermarkedProductImageUrl } from '@/lib/product-image-resolver';
+import {
+  buildCountrySqlFilter,
+  ensureProductsCountryColumn,
+  extractCountryFromApiRequest,
+  isProductAvailableInCountry,
+  normalizeAvailableCountries,
+} from '@/lib/country-availability';
 
 function mapRowToProduct(r: any): Product {
   return {
@@ -49,6 +57,7 @@ function mapRowToProduct(r: any): Product {
     masterCtnWeightKg: parseFloat(r.master_ctn_weight_kg) || 20.0,
     brand: r.brand || 'CBH',
     hsnCode: r.hsn_code || '73181500',
+    availableCountries: r.available_countries || 'ALL',
     imageUrl: getWatermarkedProductImageUrl(r.image_url || r.gdrive_image_url, r.category, r.name),
     drawingUrl: r.drawing_url || '',
     gdriveImageUrl: r.gdrive_image_url || '',
@@ -218,6 +227,14 @@ export async function GET(request: Request) {
   const sortBy = searchParams.get('sortBy');
   const idParam = searchParams.get('id');
   const skuParam = searchParams.get('sku');
+  const includeAllCountries =
+    searchParams.get('includeAllCountries') === 'true' ||
+    searchParams.get('includeAllCountries') === '1' ||
+    searchParams.get('country')?.toUpperCase() === 'ALL';
+  const activeCountry =
+    !includeAllCountries && !idParam && !skuParam
+      ? extractCountryFromApiRequest(request)
+      : null;
 
   const pageParam = searchParams.get('page');
   const limitParam = searchParams.get('limit');
@@ -229,8 +246,17 @@ export async function GET(request: Request) {
 
   // 1. FAST MYSQL DIRECT PAGINATION
   try {
+    await ensureProductsCountryColumn(query);
     const whereClauses: string[] = [];
     const params: any[] = [];
+
+    if (activeCountry) {
+      const cf = buildCountrySqlFilter(activeCountry);
+      if (cf.clause) {
+        whereClauses.push(cf.clause);
+        params.push(...cf.params);
+      }
+    }
 
     if (idParam) {
       whereClauses.push('id = ?');
@@ -352,6 +378,10 @@ export async function GET(request: Request) {
   // 2. FALLBACK IN-MEMORY (JSON CACHE)
   const productsDb = await getProducts();
   let results = [...productsDb];
+
+  if (activeCountry) {
+    results = results.filter((p) => isProductAvailableInCountry(p.availableCountries, activeCountry));
+  }
 
   if (search) {
     const searchTokens = search
@@ -518,6 +548,7 @@ export async function POST(request: Request) {
       masterCtnWeightKg: body.masterCtnWeightKg ? parseFloat(body.masterCtnWeightKg) : 20,
       brand: body.brand || 'CBH',
       hsnCode: body.hsnCode || '73181500',
+      availableCountries: normalizeAvailableCountries(body.availableCountries),
       imageUrl: body.imageUrl || '/assets/bolt_zinc.jpg',
       drawingUrl: body.drawingUrl || '',
       gdriveImageUrl: body.gdriveImageUrl || '',
@@ -528,6 +559,11 @@ export async function POST(request: Request) {
     const productsDb = getProductsDb();
     productsDb.unshift(newProduct);
     setProductsDb(productsDb);
+
+    // Also persist newly created product into MySQL so edit/search/pagination find it immediately
+    try {
+      await syncProductsToMySQL([newProduct], 'merge');
+    } catch {}
 
     invalidateProductsCache();
     return NextResponse.json(
@@ -551,17 +587,44 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const { id, ...updates } = body;
 
-    if (!id) {
-      return NextResponse.json({ success: false, error: 'Product ID is required for update' }, { status: 400 });
+    if (!id && !updates.sku) {
+      return NextResponse.json({ success: false, error: 'Product ID or SKU is required for update' }, { status: 400 });
     }
 
+    const numericId = id !== undefined && id !== null && !isNaN(Number(id)) ? Number(id) : null;
+    const skuKey = updates.sku ? String(updates.sku).trim().toUpperCase() : null;
+
+    // 1. Locate existing product in JSON cache and/or MySQL
     const productsDb = getProductsDb();
-    const index = productsDb.findIndex((p) => p.id === Number(id));
-    if (index === -1) {
+    let index = productsDb.findIndex(
+      (p) =>
+        (numericId !== null && Number(p.id) === numericId) ||
+        (skuKey !== null && (p.sku || '').toUpperCase() === skuKey)
+    );
+
+    let mysqlCurrent: Product | null = null;
+    try {
+      await ensureProductsCountryColumn(query);
+      let rows: any[] = [];
+      if (numericId !== null && skuKey) {
+        rows = await query<any>('SELECT * FROM products WHERE id = ? OR UPPER(sku) = ? LIMIT 1', [numericId, skuKey]);
+      } else if (numericId !== null) {
+        rows = await query<any>('SELECT * FROM products WHERE id = ? LIMIT 1', [numericId]);
+      } else if (skuKey) {
+        rows = await query<any>('SELECT * FROM products WHERE UPPER(sku) = ? LIMIT 1', [skuKey]);
+      }
+      if (Array.isArray(rows) && rows.length > 0) {
+        mysqlCurrent = mapRowToProduct(rows[0]);
+      }
+    } catch (mysqlErr) {
+      console.warn('[Products PUT] MySQL lookup warning:', mysqlErr);
+    }
+
+    if (index === -1 && !mysqlCurrent) {
       return NextResponse.json({ success: false, error: 'Product SKU not found' }, { status: 404 });
     }
 
-    const current = productsDb[index];
+    const current = (index !== -1 ? productsDb[index] : mysqlCurrent)!;
     const weight = updates.weightPerPcKg !== undefined ? parseFloat(updates.weightPerPcKg) : current.weightPerPcKg;
     const stockPcs = updates.stockPcs !== undefined ? parseInt(updates.stockPcs) : current.stockPcs;
     const pricePerPiece = updates.pricePerPiece !== undefined ? parseFloat(updates.pricePerPiece) : current.pricePerPiece;
@@ -570,6 +633,12 @@ export async function PUT(request: Request) {
     const updatedProduct: Product = {
       ...current,
       ...updates,
+      id: mysqlCurrent?.id || current.id,
+      sku: (updates.sku ? String(updates.sku).trim().toUpperCase() : current.sku),
+      availableCountries:
+        updates.availableCountries !== undefined
+          ? normalizeAvailableCountries(updates.availableCountries)
+          : current.availableCountries || 'ALL',
       weightPerPcKg: weight,
       weightPer1000PcsKg: updates.weightPer1000PcsKg !== undefined ? parseFloat(updates.weightPer1000PcsKg) : +(weight * 1000).toFixed(3),
       stockPcs: stockPcs,
@@ -581,7 +650,94 @@ export async function PUT(request: Request) {
       price1000Pcs: updates.price1000Pcs !== undefined ? parseFloat(updates.price1000Pcs) : +(pricePerPiece * 1000).toFixed(2),
     };
 
-    productsDb[index] = updatedProduct;
+    // 2. Persist full update to MySQL if record exists (or upsert)
+    try {
+      await ensureProductsCountryColumn(query);
+      if (mysqlCurrent) {
+        await query(
+          `UPDATE products SET
+            sku = ?, name = ?, category = ?, sub_group = ?, sub_category = ?,
+            standard = ?, din = ?, iso_standard = ?, bs_standard = ?, asme_standard = ?,
+            grade = ?, finish = ?, thread_type = ?, thread_length = ?,
+            diameter = ?, length_mm = ?, pitch_mm = ?, size_formatted = ?,
+            weight_per_pc_kg = ?, weight_per_1000_pcs_kg = ?,
+            price_per_piece = ?, original_price_per_piece = ?,
+            price_per_kg = ?, original_price_per_kg = ?,
+            price_100_pcs = ?, price_1000_pcs = ?,
+            pcs_per_box = ?, small_box_weight_kg = ?,
+            pcs_per_master_ctn = ?, master_ctn_weight_kg = ?,
+            moq = ?, lead_time_days = ?, production_days = ?, packing_days = ?,
+            stock_pcs = ?, stock_kg = ?, stock_uom = ?, is_in_stock = ?,
+            is_surplus = ?, surplus_discount_pct = ?,
+            brand = ?, hsn_code = ?, available_countries = ?,
+            image_url = ?, drawing_url = ?, gdrive_image_url = ?,
+            description_html = ?, description = ?
+          WHERE id = ?`,
+          [
+            updatedProduct.sku,
+            updatedProduct.name,
+            updatedProduct.category || 'Hex Screws',
+            updatedProduct.subGroup || '',
+            updatedProduct.subCategory || '',
+            updatedProduct.standard || 'DIN 933',
+            updatedProduct.din || '',
+            updatedProduct.isoStandard || '',
+            updatedProduct.bsStandard || '',
+            updatedProduct.asmeStandard || '',
+            updatedProduct.grade || '8.8',
+            updatedProduct.finish || 'Black Passivated (BP)',
+            updatedProduct.threadType || 'Full Thread',
+            updatedProduct.threadLength || '',
+            updatedProduct.diameter || 'M10',
+            Number(updatedProduct.lengthMm) || 100,
+            Number(updatedProduct.pitchMm) || 1.5,
+            updatedProduct.sizeFormatted || `${updatedProduct.diameter || 'M10'}x${updatedProduct.lengthMm || 100}`,
+            weight,
+            updatedProduct.weightPer1000PcsKg || +(weight * 1000).toFixed(3),
+            pricePerPiece,
+            Number(updatedProduct.originalPricePerPiece) || pricePerPiece,
+            pricePerKg,
+            Number(updatedProduct.originalPricePerKg) || pricePerKg,
+            updatedProduct.price100Pcs || +(pricePerPiece * 100).toFixed(2),
+            updatedProduct.price1000Pcs || +(pricePerPiece * 1000).toFixed(2),
+            updatedProduct.pcsPerBox || '',
+            Number(updatedProduct.smallBoxWeightKg) || 2.5,
+            updatedProduct.pcsPerMasterCtn || '',
+            Number(updatedProduct.masterCtnWeightKg) || 20.0,
+            updatedProduct.moq || '25 KGS',
+            Number(updatedProduct.leadTimeDays) || 10,
+            Number(updatedProduct.productionDays) || 7,
+            Number(updatedProduct.packingDays) || 3,
+            stockPcs,
+            updatedProduct.stockKg,
+            updatedProduct.stockUom || 'Nos',
+            stockPcs > 0 ? 1 : 0,
+            updatedProduct.isSurplus ? 1 : 0,
+            Number(updatedProduct.surplusDiscountPct) || 0,
+            updatedProduct.brand || 'CBH',
+            updatedProduct.hsnCode || '73181500',
+            updatedProduct.availableCountries || 'ALL',
+            updatedProduct.imageUrl || '/assets/bolt_zinc.jpg',
+            updatedProduct.drawingUrl || '',
+            updatedProduct.gdriveImageUrl || '',
+            updatedProduct.descriptionHtml || '',
+            updatedProduct.description || updatedProduct.name || '',
+            mysqlCurrent.id,
+          ]
+        );
+      } else {
+        await syncProductsToMySQL([updatedProduct], 'merge');
+      }
+    } catch (mysqlUpdateErr) {
+      console.warn('[Products PUT] MySQL update warning:', mysqlUpdateErr);
+    }
+
+    // 3. Synchronize JSON cache
+    if (index !== -1) {
+      productsDb[index] = updatedProduct;
+    } else {
+      productsDb.unshift(updatedProduct);
+    }
     setProductsDb(productsDb);
 
     invalidateProductsCache();

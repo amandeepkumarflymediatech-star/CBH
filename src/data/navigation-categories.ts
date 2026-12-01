@@ -1,9 +1,11 @@
 export interface NavSubcategoryItem {
   id: string;
+  slug?: string;
   name: string;
   nameHi?: string;
   specBadge?: string;
   description?: string;
+  imageUrl?: string;
   href: string;
 }
 
@@ -16,6 +18,7 @@ export interface NavCategoryItem {
   tagline: string;
   badge?: string;
   badgeColor?: string;
+  imageUrl?: string;
   iconName:
     | 'Hexagon'
     | 'Bolt'
@@ -587,3 +590,72 @@ export const NAVIGATION_CATEGORIES: NavCategoryItem[] = [
     ],
   },
 ];
+
+/**
+ * Automatically generates a clean URL-safe slug from any category or subcategory name.
+ */
+export function toCategorySlug(input: string): string {
+  return (input || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Automatically generates the dedicated category page path (/products/<slug>).
+ */
+export function getCategoryPageHref(
+  categoryOrSlug: Pick<NavCategoryItem, 'slug' | 'name'> | string
+): string {
+  if (typeof categoryOrSlug === 'string') {
+    const cleanSlug = toCategorySlug(categoryOrSlug);
+    return `/products/${cleanSlug || 'all'}`;
+  }
+  const slug = categoryOrSlug.slug?.trim() || toCategorySlug(categoryOrSlug.name);
+  return `/products/${slug || 'all'}`;
+}
+
+/**
+ * Extracts the underlying MySQL/catalog category filter value from a href like `/products?category=HEX%20BOLTS`.
+ */
+export function extractCategoryQueryFromHref(href?: string): string {
+  if (!href) return '';
+  const match = href.match(/[?&]category=([^&]+)/i);
+  return match ? decodeURIComponent(match[1]).trim() : '';
+}
+
+/**
+ * Matches a URL slug (exact slug, normalized name, shortName, id, or DB category token) to a navigation category.
+ */
+export function findNavCategoryBySlug(slug: string): NavCategoryItem | undefined {
+  const normalized = toCategorySlug(decodeURIComponent(slug || ''));
+  if (!normalized) return undefined;
+
+  return NAVIGATION_CATEGORIES.find((cat) => {
+    if (toCategorySlug(cat.slug) === normalized) return true;
+    if (toCategorySlug(cat.name) === normalized) return true;
+    if (toCategorySlug(cat.shortName) === normalized) return true;
+    if (toCategorySlug(cat.id.replace(/^cat-/, '')) === normalized) return true;
+    const queryCat = extractCategoryQueryFromHref(cat.href);
+    if (queryCat && toCategorySlug(queryCat) === normalized) return true;
+    return false;
+  });
+}
+
+/**
+ * Guarantees a valid local fastener asset path for any category or subcategory card.
+ */
+export function getCategoryImageFallback(slugOrName: string = ''): string {
+  const s = slugOrName.toLowerCase();
+  if (s.includes('grub')) return '/assets/images/grub-screw-real.png';
+  if (s.includes('socket') || s.includes('allen')) return '/assets/images/grub-screw-real.png';
+  if (s.includes('hsfg') || s.includes('structural')) return '/assets/quality_cert_inspection.jpg';
+  if (s.includes('anchor') || s.includes('foundation')) return '/assets/anchor_bolt.jpg';
+  if (s.includes('rod') || s.includes('stud')) return '/assets/global_infra_bridge.jpg';
+  if (s.includes('washer') || s.includes('surplus')) return '/assets/quality_optical_sorting.jpg';
+  if (s.includes('anti-theft') || s.includes('security') || s.includes('solar')) return '/assets/global_solar_wind.jpg';
+  if (s.includes('roofing') || s.includes('carriage')) return '/assets/hero.jpg';
+  if (s.includes('din 933') || s.includes('hex-screw') || s.includes('nut')) return '/assets/bolt_din933_zinc_1792746574604.jpg';
+  return '/assets/bolt_zinc.jpg';
+}

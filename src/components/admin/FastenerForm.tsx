@@ -104,6 +104,7 @@ export default function FastenerForm({ mode, productId }: FastenerFormProps) {
     surplusDiscountPct: '35',
     brand: 'CBH',
     hsnCode: '73181500',
+    availableCountries: 'ALL',
     drawingUrl: '',
     gdriveImageUrl: '',
     imageUrl: '/assets/bolt_zinc.jpg',
@@ -163,6 +164,7 @@ export default function FastenerForm({ mode, productId }: FastenerFormProps) {
               surplusDiscountPct: String(p.surplusDiscountPct || 0),
               brand: p.brand || 'CBH',
               hsnCode: p.hsnCode || '73181500',
+              availableCountries: p.availableCountries || 'ALL',
               drawingUrl: p.drawingUrl || '',
               gdriveImageUrl: p.gdriveImageUrl || '',
               imageUrl: p.imageUrl || '/assets/bolt_zinc.jpg',
@@ -314,6 +316,7 @@ export default function FastenerForm({ mode, productId }: FastenerFormProps) {
         packingDays: packDays,
         brand: form.brand || 'CBH',
         hsnCode: form.hsnCode || '73181500',
+        availableCountries: form.availableCountries.trim() || 'ALL',
         drawingUrl: form.drawingUrl,
         gdriveImageUrl: form.gdriveImageUrl,
         imageUrl: form.imageUrl || '/assets/bolt_zinc.jpg',
@@ -719,6 +722,78 @@ export default function FastenerForm({ mode, productId }: FastenerFormProps) {
                   onChange={(e) => setForm({ ...form, hsnCode: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-[#0052CC]"
                 />
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-3 pt-1">
+                <label className="block font-bold text-slate-800 mb-1">
+                  Available Countries (Customer Visibility &amp; Ordering)
+                </label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={form.availableCountries}
+                    onChange={(e) => setForm({ ...form, availableCountries: e.target.value })}
+                    placeholder="ALL (shows in all countries) or Australia, UAE, India..."
+                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs focus:outline-none focus:border-[#0052CC]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, availableCountries: 'ALL' })}
+                    className={`px-3 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                      (form.availableCountries || 'ALL').trim().toUpperCase() === 'ALL'
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    ALL Countries
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {[
+                    { code: 'AU', label: 'Australia' },
+                    { code: 'IN', label: 'India' },
+                    { code: 'AE', label: 'UAE' },
+                    { code: 'US', label: 'USA' },
+                    { code: 'GB', label: 'UK' },
+                    { code: 'SA', label: 'Saudi Arabia' },
+                    { code: 'SG', label: 'Singapore' },
+                    { code: 'DE', label: 'Germany' },
+                  ].map((c) => {
+                    const tokens = (form.availableCountries || 'ALL')
+                      .split(',')
+                      .map((s) => s.trim().toUpperCase())
+                      .filter(Boolean);
+                    const isActive =
+                      tokens.includes(c.code) || tokens.includes(c.label.toUpperCase());
+                    return (
+                      <button
+                        key={c.code}
+                        type="button"
+                        onClick={() => {
+                          const current = tokens.filter((t) => t !== 'ALL');
+                          const next = isActive
+                            ? current.filter((t) => t !== c.code && t !== c.label.toUpperCase())
+                            : [...current, c.code];
+                          setForm({
+                            ...form,
+                            availableCountries: next.length > 0 ? next.join(',') : 'ALL',
+                          });
+                        }}
+                        className={`px-2 py-1 rounded-md text-[11px] font-bold border transition-colors ${
+                          isActive
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {isActive ? '✓ ' : '+ '}
+                        {c.label} ({c.code})
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Enter <strong>ALL</strong> to display across all countries worldwide, or specify country names / ISO codes (e.g., <code>Australia</code> or <code>AU,AE</code>).
+                </p>
               </div>
             </div>
           </div>

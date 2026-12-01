@@ -5,6 +5,7 @@ import TopOpsBar from '@/components/header/TopOpsBar';
 import IndustrialFooter from '@/components/footer/IndustrialFooter';
 import FloatingWhatsAppWidget from '@/components/common/FloatingWhatsAppWidget';
 import SeoHeadInjection from '@/components/common/SeoHeadInjection';
+import { CurrencyProvider } from '@/components/common/CurrencyProvider';
 import { getPageSeo, getFullSeoConfig } from '@/lib/seo-db';
 
 export const viewport: Viewport = {
@@ -96,10 +97,12 @@ export default function RootLayout({
         <SeoHeadInjection pathname={pathname} />
       </head>
       <body>
-        <TopOpsBar />
-        {children}
-        <IndustrialFooter />
-        <FloatingWhatsAppWidget />
+        <CurrencyProvider>
+          <TopOpsBar />
+          {children}
+          <IndustrialFooter />
+          <FloatingWhatsAppWidget />
+        </CurrencyProvider>
       </body>
     </html>
   );

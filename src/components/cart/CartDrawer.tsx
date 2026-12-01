@@ -27,6 +27,7 @@ import {
 } from '@/lib/rfq-calculator';
 import { getStoredUser } from '@/lib/auth';
 import { setStoredCart } from '@/lib/cart';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -43,6 +44,7 @@ export default function CartDrawer({
   onUpdateQty,
   onRemoveItem,
 }: CartDrawerProps) {
+  useCurrency();
   const router = useRouter();
   const [isPaying, setIsPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);

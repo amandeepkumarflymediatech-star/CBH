@@ -35,6 +35,7 @@ import { GlobalUnit } from '@/lib/types';
 import { getStoredUser, logout, AuthUser } from '@/lib/auth';
 import CategoriesMegaMenu from '@/components/header/CategoriesMegaMenu';
 import MobileCategoriesAccordion from '@/components/header/MobileCategoriesAccordion';
+import CurrencySelector from '@/components/common/CurrencySelector';
 
 interface MainHeaderProps {
   unit?: GlobalUnit;
@@ -641,6 +642,11 @@ export default function MainHeader({
                 </a>
               </div>
 
+              {/* Country & Currency Selector */}
+              <div style={{ padding: '4px 16px 8px' }}>
+                <CurrencySelector variant="drawer" />
+              </div>
+
               {/* Main Navigation Links */}
               <nav className="mobile-drawer-links">
                 <div className="nav-group-title">NAVIGATION MENU</div>
@@ -714,11 +720,11 @@ export default function MainHeader({
                         {/* Accordion panel listing all 12 categories and subcategories */}
                         {isMobileProductsOpen && (
                           <div style={{
-                            paddingLeft: '10px',
+                            paddingLeft: '8px',
                             paddingRight: '4px',
                             paddingTop: '6px',
                             paddingBottom: '8px',
-                            marginLeft: '12px',
+                            marginLeft: '4px',
                             borderLeft: '2px solid #2563EB',
                             background: '#F8FAFC',
                             borderRadius: '0 8px 8px 0',

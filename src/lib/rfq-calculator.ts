@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { RfqLineItem, RfqSummary, GlobalUnit } from './types';
+import { formatCurrencyAmount } from './currency';
 
 // ============================================================================
 // MINIMUM ORDER QUANTITY (MOQ) RULES
@@ -129,10 +130,17 @@ export function calculateRfqSummary(items: RfqLineItem[]): RfqSummary {
 }
 
 export function formatINR(val: number): string {
-  return '₹ ' + val.toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+  const isAdminRoute =
+    typeof window !== 'undefined' &&
+    window.location?.pathname?.startsWith('/admin');
+
+  return formatCurrencyAmount(val, undefined, {
+    forceBaseInr: isAdminRoute,
   });
+}
+
+export function formatBaseINR(val: number): string {
+  return formatCurrencyAmount(val, 'INR', { forceBaseInr: true });
 }
 
 /**

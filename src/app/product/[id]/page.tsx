@@ -7,7 +7,14 @@ import { useParams } from 'next/navigation';
 import MainHeader from '@/components/header/MainHeader';
 import CartDrawer from '@/components/cart/CartDrawer';
 import { Product, GlobalUnit, RfqLineItem } from '@/lib/types';
-import { formatINR, clampQty, formatQtyDisplay, getMinQty, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
+import { clampQty, formatQtyDisplay, getMinQty, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
+import { useCurrency } from '@/components/common/CurrencyProvider';
+import {
+  isProductAvailableInCountry,
+  formatAvailableCountriesDisplay,
+  getCountryDisplayName,
+} from '@/lib/country-availability';
+import ProductActionButtons from '@/components/common/ProductActionButtons';
 import {
   CheckCircle2,
   ShieldCheck,
@@ -40,6 +47,7 @@ import {
 import { showToast, showSuccessAlert, showInfoAlert } from '@/lib/swal';
 
 export default function ProductDetailPage() {
+  const { formatPrice, countryCode } = useCurrency();
   const params = useParams();
   const rawId = params?.id ? decodeURIComponent(String(params.id)) : '1';
 
@@ -805,14 +813,14 @@ export default function ProductDetailPage() {
                 <div>
                   <div className="flex items-baseline gap-2 flex-wrap">
                     <span className="font-headline text-2xl sm:text-3xl font-black text-blue-700">
-                      {formatINR(discountedRate)}
+                      {formatPrice(discountedRate)}
                     </span>
                     <span className="text-xs sm:text-sm text-slate-500 font-semibold">
                       / {globalUnit === 'PCS' ? 'Piece' : 'Kg'}
                     </span>
                     {currentDiscount.pct > 0 && (
                       <span className="text-xs sm:text-sm text-slate-400 line-through font-mono">
-                        {formatINR(basePrice)}
+                        {formatPrice(basePrice)}
                       </span>
                     )}
                   </div>
@@ -858,22 +866,22 @@ export default function ProductDetailPage() {
                         <tr style={{ background: quantity < 50 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity < 50 ? 700 : 500 }}>250 gm – 49.9 Kg</td>
                           <td style={{ padding: '8px 12px' }}>Base Catalog Rate</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatINR(basePrice)} / Kg</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatPrice(basePrice)} / Kg</td>
                         </tr>
                         <tr style={{ background: quantity >= 50 && quantity < 250 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 50 && quantity < 250 ? 700 : 500 }}>50 – 249 Kg</td>
                           <td style={{ padding: '8px 12px', color: '#0052CC', fontWeight: 700 }}>10% OFF (Contractor)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatINR(basePrice * 0.9)} / Kg</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatPrice(basePrice * 0.9)} / Kg</td>
                         </tr>
                         <tr style={{ background: quantity >= 250 && quantity < 1000 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 250 && quantity < 1000 ? 700 : 500 }}>250 – 999 Kg</td>
                           <td style={{ padding: '8px 12px', color: '#059669', fontWeight: 700 }}>20% OFF (OEM Bulk)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatINR(basePrice * 0.8)} / Kg</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatPrice(basePrice * 0.8)} / Kg</td>
                         </tr>
                         <tr style={{ background: quantity >= 1000 ? '#EFF6FF' : '#FFFFFF' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 1000 ? 700 : 500 }}>1,000+ Kg</td>
                           <td style={{ padding: '8px 12px', color: '#B45309', fontWeight: 800 }}>26% OFF (Factory Master)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#B45309' }}>{formatINR(basePrice * 0.74)} / Kg</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#B45309' }}>{formatPrice(basePrice * 0.74)} / Kg</td>
                         </tr>
                       </>
                     ) : (
@@ -881,22 +889,22 @@ export default function ProductDetailPage() {
                         <tr style={{ background: quantity < 1000 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity < 1000 ? 700 : 500 }}>100 – 999 Pcs</td>
                           <td style={{ padding: '8px 12px' }}>Base Catalog Rate</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatINR(basePrice)} / Pc</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{formatPrice(basePrice)} / Pc</td>
                         </tr>
                         <tr style={{ background: quantity >= 1000 && quantity < 5000 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 1000 && quantity < 5000 ? 700 : 500 }}>1,000 – 4,999 Pcs</td>
                           <td style={{ padding: '8px 12px', color: '#0052CC', fontWeight: 700 }}>10% OFF (Contractor)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatINR(basePrice * 0.9)} / Pc</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatPrice(basePrice * 0.9)} / Pc</td>
                         </tr>
                         <tr style={{ background: quantity >= 5000 && quantity < 20000 ? '#EFF6FF' : '#FFFFFF', borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 5000 && quantity < 20000 ? 700 : 500 }}>5,000 – 19,999 Pcs</td>
                           <td style={{ padding: '8px 12px', color: '#059669', fontWeight: 700 }}>20% OFF (OEM Bulk)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatINR(basePrice * 0.8)} / Pc</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{formatPrice(basePrice * 0.8)} / Pc</td>
                         </tr>
                         <tr style={{ background: quantity >= 20000 ? '#EFF6FF' : '#FFFFFF' }}>
                           <td style={{ padding: '8px 12px', fontWeight: quantity >= 20000 ? 700 : 500 }}>20,000+ Pcs</td>
                           <td style={{ padding: '8px 12px', color: '#B45309', fontWeight: 800 }}>26% OFF (Factory Master)</td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#B45309' }}>{formatINR(basePrice * 0.74)} / Pc</td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 800, color: '#B45309' }}>{formatPrice(basePrice * 0.74)} / Pc</td>
                         </tr>
                       </>
                     )}
@@ -953,15 +961,15 @@ export default function ProductDetailPage() {
                     </button>
                   </div>
 
-                  {/* Add to RFQ Button */}
-                  <button
-                    type="button"
-                    className="btn-primary flex-1 py-3 px-5 text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 rounded-xl shadow-sm cursor-pointer"
-                    onClick={handleAddToCart}
-                  >
-                    <Zap size={18} />
-                    <span>Add to RFQ Cart ({formatINR(grossTotal)})</span>
-                  </button>
+                  {/* Action Buttons: Add to Cart & Surplus */}
+                  <ProductActionButtons
+                    product={product}
+                    variant="pdp"
+                    disabled={!isProductAvailableInCountry(product.availableCountries, countryCode)}
+                    addToCartLabel={`Add to Cart (${formatPrice(grossTotal)})`}
+                    onAddToCart={handleAddToCart}
+                    surplusHref="/surplus"
+                  />
                 </div>
 
                 {/* Clear MOQ Helper Hint */}
@@ -972,9 +980,23 @@ export default function ProductDetailPage() {
                   <span>•</span>
                   <span>Configured: <strong>{formatQtyDisplay(quantity, globalUnit)}</strong></span>
                   <span>•</span>
-                  <span className="text-emerald-700 font-semibold">Click number to edit</span>
+                  {isProductAvailableInCountry(product.availableCountries, countryCode) ? (
+                    <span className="text-emerald-700 font-semibold">
+                      ✓ Available in {getCountryDisplayName(countryCode)}
+                    </span>
+                  ) : (
+                    <span className="text-rose-600 font-bold">
+                      ⚠ Not stocked for {getCountryDisplayName(countryCode)} (Only: {formatAvailableCountriesDisplay(product.availableCountries)})
+                    </span>
+                  )}
                 </div>
               </div>
+
+              {!isProductAvailableInCountry(product.availableCountries, countryCode) && (
+                <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  This SKU is currently restricted to <strong>{formatAvailableCountriesDisplay(product.availableCountries)}</strong> and is not available for ordering from <strong>{getCountryDisplayName(countryCode)}</strong>.
+                </div>
+              )}
 
               {/* Quick Preset Buttons */}
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', fontSize: '11px', color: '#64748B' }}>
@@ -1344,10 +1366,10 @@ export default function ProductDetailPage() {
                     <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
                       <th style={{ padding: '10px 14px', background: '#F8FAFC', textAlign: 'left', color: '#64748B', fontSize: '12px' }}>Commercial Pricing Structure</th>
                       <td style={{ padding: '10px 14px', fontFamily: 'var(--font-mono)' }}>
-                        <span style={{ color: '#0052CC', fontWeight: 800 }}>{formatINR(product.pricePerPiece)} / Pc</span>
-                        <span style={{ marginLeft: '12px', color: '#059669', fontWeight: 800 }}>({formatINR(product.pricePerKg)} / Kg)</span>
-                        <span style={{ marginLeft: '12px', color: '#64748B' }}>100 Pcs: {formatINR(product.price100Pcs || product.pricePerPiece * 100)}</span>
-                        <span style={{ marginLeft: '12px', color: '#64748B' }}>1000 Pcs: {formatINR(product.price1000Pcs || product.pricePerPiece * 1000)}</span>
+                        <span style={{ color: '#0052CC', fontWeight: 800 }}>{formatPrice(product.pricePerPiece)} / Pc</span>
+                        <span style={{ marginLeft: '12px', color: '#059669', fontWeight: 800 }}>({formatPrice(product.pricePerKg)} / Kg)</span>
+                        <span style={{ marginLeft: '12px', color: '#64748B' }}>100 Pcs: {formatPrice(product.price100Pcs || product.pricePerPiece * 100)}</span>
+                        <span style={{ marginLeft: '12px', color: '#64748B' }}>1000 Pcs: {formatPrice(product.price1000Pcs || product.pricePerPiece * 1000)}</span>
                       </td>
                     </tr>
                     <tr style={{ borderBottom: '1px solid #F1F5F9' }}>
@@ -1578,7 +1600,7 @@ export default function ProductDetailPage() {
               <div className="min-w-0 flex-1 sm:mr-2">
                 <span className="badge badge-din text-[9px] sm:text-[10px] mb-1 inline-block">DIN 934</span>
                 <strong className="text-xs sm:text-sm block text-slate-900 truncate">Hexagon Full Nuts Grade 8 ({selectedDiameter})</strong>
-                <span className="text-xs text-blue-700 font-bold">₹ 1.84 / Pc</span>
+                <span className="text-xs text-blue-700 font-bold">{formatPrice(1.84)} / Pc</span>
               </div>
               <button
                 type="button"
@@ -1593,7 +1615,7 @@ export default function ProductDetailPage() {
               <div className="min-w-0 flex-1 sm:mr-2">
                 <span className="badge badge-din text-[9px] sm:text-[10px] mb-1 inline-block">DIN 125A</span>
                 <strong className="text-xs sm:text-sm block text-slate-900 truncate">Form A Plain Flat Washers ({selectedDiameter})</strong>
-                <span className="text-xs text-blue-700 font-bold">₹ 0.72 / Pc</span>
+                <span className="text-xs text-blue-700 font-bold">{formatPrice(0.72)} / Pc</span>
               </div>
               <button
                 type="button"
@@ -1608,7 +1630,7 @@ export default function ProductDetailPage() {
               <div className="min-w-0 flex-1 sm:mr-2">
                 <span className="badge badge-din text-[9px] sm:text-[10px] mb-1 inline-block">DIN 127B</span>
                 <strong className="text-xs sm:text-sm block text-slate-900 truncate">Split Spring Lock Washers ({selectedDiameter})</strong>
-                <span className="text-xs text-blue-700 font-bold">₹ 0.95 / Pc</span>
+                <span className="text-xs text-blue-700 font-bold">{formatPrice(0.95)} / Pc</span>
               </div>
               <button
                 type="button"
@@ -1756,23 +1778,32 @@ export default function ProductDetailPage() {
       )}
 
       {/* Mobile Sticky Bottom Commerce Dock */}
-      <div className="pdp-mobile-sticky-dock show-mobile-only fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-4 py-2.5 shadow-lg flex items-center justify-between gap-3 z-50">
-        <div className="min-w-0">
+      <div className="pdp-mobile-sticky-dock show-mobile-only fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-3 py-2 shadow-lg flex items-center justify-between gap-2 z-50">
+        <div className="min-w-0 shrink-0">
           <span className="text-[10px] text-slate-500 block font-semibold leading-tight">
-            Unit Rate ({globalUnit}):
+            Rate ({globalUnit}):
           </span>
-          <strong className="font-headline text-lg sm:text-xl text-blue-700 leading-tight">
-            {formatINR(discountedRate)}
+          <strong className="font-headline text-base text-blue-700 leading-tight">
+            {formatPrice(discountedRate)}
           </strong>
         </div>
-        <button
-          type="button"
-          className="btn-primary py-2.5 px-4 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shrink-0 shadow-sm"
-          onClick={handleAddToCart}
-        >
-          <ShoppingCart size={15} />
-          <span>Add to RFQ ({quantity})</span>
-        </button>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Link
+            href="/surplus"
+            className="py-2 px-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0 no-underline"
+          >
+            Surplus
+          </Link>
+          <button
+            type="button"
+            disabled={!isProductAvailableInCountry(product.availableCountries, countryCode)}
+            className="btn-primary py-2 px-3 text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow-sm disabled:opacity-50"
+            onClick={handleAddToCart}
+          >
+            <ShoppingCart size={14} />
+            <span>Add to Cart ({quantity})</span>
+          </button>
+        </div>
       </div>
     </div>
   );

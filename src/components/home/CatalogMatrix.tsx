@@ -5,7 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ShoppingCart, CheckCircle2, PackageCheck, ArrowRight, Sparkles, Zap, Layers } from 'lucide-react';
 import { Product, GlobalUnit } from '@/lib/types';
-import { formatINR, clampQty, formatQtyDisplay, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
+import { clampQty, formatQtyDisplay, MIN_QTY_PCS, MIN_QTY_KGS, toTitleCase } from '@/lib/rfq-calculator';
+import { useCurrency } from '@/components/common/CurrencyProvider';
+import ProductActionButtons from '@/components/common/ProductActionButtons';
 
 interface CatalogMatrixProps {
   products: Product[];
@@ -110,6 +112,7 @@ export default function CatalogMatrix({
   isLoading = false,
   totalMatchingCount,
 }: CatalogMatrixProps) {
+  const { formatPrice } = useCurrency();
   const [activeTab, setActiveTab] = useState<string>('all');
   const [cardUnits, setCardUnits] = useState<{ [id: number]: GlobalUnit }>({});
   const [cardQtys, setCardQtys] = useState<{ [id: number]: number }>({});
@@ -380,19 +383,19 @@ export default function CatalogMatrix({
                         </span>
                         <div className="text-right">
                           <span className="text-sm sm:text-lg font-black text-blue-700 font-mono">
-                            {formatINR(currentPrice)}
+                            {formatPrice(currentPrice)}
                           </span>
                           {((currentUnit === 'PCS' && p.originalPricePerPiece && p.originalPricePerPiece > p.pricePerPiece) ||
                             (currentUnit === 'KGS' && p.originalPricePerKg && p.originalPricePerKg > p.pricePerKg)) && (
                             <span className="text-[9px] sm:text-[10px] text-slate-400 line-through ml-1 font-mono">
-                              {formatINR(currentUnit === 'PCS' ? p.originalPricePerPiece! : p.originalPricePerKg!)}
+                              {formatPrice(currentUnit === 'PCS' ? p.originalPricePerPiece! : p.originalPricePerKg!)}
                             </span>
                           )}
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-[8.5px] sm:text-[10px] text-slate-500 font-mono pt-0.5 sm:pt-1 border-t border-slate-200/60">
                         <span className="whitespace-nowrap truncate">
-                          Alt: <strong className="text-slate-700">{formatINR(currentUnit === 'PCS' ? p.pricePerKg : p.pricePerPiece)}</strong>/{currentUnit === 'PCS' ? 'kg' : 'pc'}
+                          Alt: <strong className="text-slate-700">{formatPrice(currentUnit === 'PCS' ? p.pricePerKg : p.pricePerPiece)}</strong>/{currentUnit === 'PCS' ? 'kg' : 'pc'}
                         </span>
                         <span className="whitespace-nowrap text-slate-400 hidden xs:inline">
                           {((p.weightPerPcKg || 0.05) * 1000).toFixed(1)}g/pc
@@ -476,16 +479,13 @@ export default function CatalogMatrix({
                       </div>
                     </div>
 
-                    {/* Add to RFQ Button */}
-                    <button
-                      type="button"
-                      onClick={() => onAddToCart(p, clampQty(currentQty, currentUnit), currentUnit)}
-                      className="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-1.5 sm:py-2.5 px-2 sm:px-3 rounded-lg text-xs flex items-center justify-center gap-1 sm:gap-1.5 transition-all shadow-sm active:scale-[0.98] cursor-pointer"
-                    >
-                      <ShoppingCart size={13} className="shrink-0" />
-                      <span className="sm:hidden">Add to RFQ</span>
-                      <span className="hidden sm:inline">Add to RFQ Quote</span>
-                    </button>
+                    {/* Action Buttons: Add to Cart & Surplus */}
+                    <ProductActionButtons
+                      product={p}
+                      variant="card"
+                      onAddToCart={() => onAddToCart(p, clampQty(currentQty, currentUnit), currentUnit)}
+                      surplusHref="/surplus"
+                    />
                   </div>
                 </div>
               );

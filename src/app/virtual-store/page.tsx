@@ -42,6 +42,7 @@ import {
 import CartDrawer from '@/components/cart/CartDrawer';
 import { RfqLineItem } from '@/lib/types';
 import { getStoredCart, setStoredCart } from '@/lib/cart';
+import { useCurrency } from '@/components/common/CurrencyProvider';
 import {
   VirtualStoreZone,
   DEFAULT_ZONES,
@@ -70,6 +71,7 @@ interface BayProduct {
 }
 
 export default function VirtualStorePage() {
+  const { formatPrice } = useCurrency();
   const mountRef = useRef<HTMLDivElement>(null);
 
   // View Mode: 'depot' (3D Warehouse) vs 'inspector' (3D Fastener Assembly)
@@ -1480,11 +1482,11 @@ export default function VirtualStorePage() {
                         <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                           <div>
                             <span className="text-sm font-black text-slate-900">
-                              ₹{product.pricePerPiece.toFixed(2)}
+                              {formatPrice(product.pricePerPiece)}
                             </span>
                             <span className="text-[10px] text-slate-500 font-semibold"> / pc</span>
                             <span className="block text-[10px] text-slate-500 font-mono">
-                              (₹{product.pricePerKg.toFixed(1)}/kg)
+                              ({formatPrice(product.pricePerKg)}/kg)
                             </span>
                           </div>
 

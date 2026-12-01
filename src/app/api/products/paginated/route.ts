@@ -3,6 +3,14 @@ import { Product } from '@/lib/types';
 import { getProductsDb } from '@/lib/products-db';
 import { query } from '@/lib/db';
 import { resolveProductImageUrl } from '@/lib/product-image-resolver';
+import {
+  buildCountrySqlFilter,
+  ensureProductsCountryColumn,
+  extractCountryFromApiRequest,
+  getCountryDisplayName,
+  isProductAvailableInCountry,
+  normalizeAvailableCountries,
+} from '@/lib/country-availability';
 
 function mapRowToProduct(r: any): Product {
   return {
@@ -49,6 +57,7 @@ function mapRowToProduct(r: any): Product {
     masterCtnWeightKg: parseFloat(r.master_ctn_weight_kg) || 20.0,
     brand: r.brand || 'CBH',
     hsnCode: r.hsn_code || '73181500',
+    availableCountries: r.available_countries || 'ALL',
     imageUrl: resolveProductImageUrl(r.image_url || r.gdrive_image_url, r.category, r.name),
     drawingUrl: r.drawing_url || '',
     gdriveImageUrl: r.gdrive_image_url || '',
@@ -222,17 +231,29 @@ export async function GET(request: Request) {
   const surplusParam = searchParams.get('surplus');
   const isSurplusQuery = surplusParam === 'true' || surplusParam === '1';
   const sortBy = searchParams.get('sortBy') || 'featured';
+  const includeAllCountries =
+    searchParams.get('includeAllCountries') === 'true' ||
+    searchParams.get('includeAllCountries') === '1' ||
+    searchParams.get('country')?.toUpperCase() === 'ALL';
+  const activeCountry = !includeAllCountries ? extractCountryFromApiRequest(request) : null;
+  const countrySql = activeCountry ? buildCountrySqlFilter(activeCountry) : { clause: null, params: [] };
 
   // 3. MySQL Direct Paginated Query
   try {
+    await ensureProductsCountryColumn(query);
     const whereClauses: string[] = [];
     const params: any[] = [];
+
+    if (countrySql.clause) {
+      whereClauses.push(countrySql.clause);
+      params.push(...countrySql.params);
+    }
 
     if (isSurplusQuery) {
       whereClauses.push('is_surplus = 1');
     }
 
-    // Search query tokenization
+    // Search query tokenization (treats hyphens/slashes as separators too so both "BOLTS-HALF THREAD" and "BOLTS HALF THREAD" match)
     let searchTokens: string[] = [];
     if (search) {
       searchTokens = search
@@ -240,7 +261,7 @@ export async function GET(request: Request) {
         .replace(/DIN[-\s]?(\d{3,4})/gi, 'DIN $1')
         .replace(/ISO[-\s]?(\d{4,5})/gi, 'ISO $1')
         .replace(/\bM\s*(\d{1,2})\b/gi, 'M$1')
-        .replace(/[(),]/g, ' ')
+        .replace(/[-(),/]/g, ' ')
         .split(/\s+/)
         .filter((t) => t.length > 0);
 
@@ -370,12 +391,17 @@ export async function GET(request: Request) {
           () =>
             '(LOWER(sku) LIKE ? OR LOWER(name) LIKE ? OR LOWER(diameter) LIKE ? OR LOWER(category) LIKE ? OR LOWER(sub_group) LIKE ? OR LOWER(standard) LIKE ? OR LOWER(din) LIKE ? OR LOWER(iso_standard) LIKE ? OR LOWER(grade) LIKE ? OR LOWER(finish) LIKE ? OR LOWER(size_formatted) LIKE ? OR LOWER(hsn_code) LIKE ?)'
         );
-        const searchWhereSql = `WHERE (${tokenClauses.join(' AND ')})`;
+        const searchClauses = [`(${tokenClauses.join(' AND ')})`];
         const searchParamsList: any[] = [];
         for (const token of searchTokens) {
           const q = `%${token}%`;
           searchParamsList.push(q, q, q, q, q, q, q, q, q, q, q, q);
         }
+        if (countrySql.clause) {
+          searchClauses.push(countrySql.clause);
+          searchParamsList.push(...countrySql.params);
+        }
+        const searchWhereSql = `WHERE ${searchClauses.join(' AND ')}`;
         const searchCountRes = await query<any>(`SELECT COUNT(*) AS total FROM products ${searchWhereSql}`, searchParamsList);
         const searchTotal = Number(searchCountRes?.[0]?.total || 0);
 
@@ -411,7 +437,12 @@ export async function GET(request: Request) {
           catQueryParams = [];
         }
 
-        const catOnlyWhereSql = `WHERE ${catClause}`;
+        const catClauses = [catClause];
+        if (countrySql.clause) {
+          catClauses.push(countrySql.clause);
+          catQueryParams.push(...countrySql.params);
+        }
+        const catOnlyWhereSql = `WHERE ${catClauses.join(' AND ')}`;
         const catCountRes = await query<any>(`SELECT COUNT(*) AS total FROM products ${catOnlyWhereSql}`, catQueryParams);
         const catTotal = Number(catCountRes?.[0]?.total || 0);
 
@@ -436,8 +467,8 @@ export async function GET(request: Request) {
     let relatedProducts: { product: Product; reason: string; tone: 'blue' | 'amber' | 'emerald' | 'purple' }[] = [];
     if (search && searchTokens.length > 0) {
       try {
-        // Detect diameter or standard from query
-        const diaMatch = search.match(/\b(M\d{1,2}|(?:\d+\/)?\d+["'])\b/i);
+        // Detect diameter or standard from query (supports M6X1X20M, M10x50, etc.)
+        const diaMatch = search.match(/\b(M\d{1,2})(?=[^a-zA-Z0-9]|x|$)/i) || search.match(/\b((?:\d+\/)?\d+["'])\b/i);
         const targetDia = diaMatch ? diaMatch[1].toUpperCase() : null;
 
         const stdMatch = search.match(/\b(DIN\s*\d{3,4}|ISO\s*\d{4,5})\b/i);
@@ -445,13 +476,15 @@ export async function GET(request: Request) {
 
         if (targetDia) {
           // Find complementary nuts & washers or alternative lengths with same diameter
+          const relCountryAnd = countrySql.clause ? `AND ${countrySql.clause}` : '';
           const relatedRows = await query<any>(
             `SELECT * FROM products 
              WHERE LOWER(diameter) = ? 
              AND id NOT IN (${products.length > 0 ? products.map((p) => p.id).join(',') : '0'})
+             ${relCountryAnd}
              ORDER BY (category LIKE '%Nut%' OR category LIKE '%Washer%') DESC, id ASC 
              LIMIT 12`,
-            [targetDia.toLowerCase()]
+            [targetDia.toLowerCase(), ...countrySql.params]
           );
 
           if (Array.isArray(relatedRows)) {
@@ -472,13 +505,15 @@ export async function GET(request: Request) {
           }
         } else if (targetStd) {
           // Find same standard fasteners
+          const relCountryAnd = countrySql.clause ? `AND ${countrySql.clause}` : '';
           const relatedRows = await query<any>(
             `SELECT * FROM products 
              WHERE (LOWER(standard) LIKE ? OR LOWER(name) LIKE ?)
              AND id NOT IN (${products.length > 0 ? products.map((p) => p.id).join(',') : '0'})
+             ${relCountryAnd}
              ORDER BY id ASC 
              LIMIT 8`,
-            [`%${targetStd.toLowerCase()}%`, `%${targetStd.toLowerCase()}%`]
+            [`%${targetStd.toLowerCase()}%`, `%${targetStd.toLowerCase()}%`, ...countrySql.params]
           );
           if (Array.isArray(relatedRows)) {
             relatedProducts = relatedRows.map((r) => ({
@@ -493,6 +528,48 @@ export async function GET(request: Request) {
       }
     }
 
+    // Check if 0 results happened ONLY because matching SKUs are restricted to other countries
+    let restrictedCountriesInfo: {
+      count: number;
+      countryCodes: string[];
+      countryNames: string[];
+    } | null = null;
+
+    if (totalMatching === 0 && activeCountry && searchTokens.length > 0) {
+      try {
+        const tokenClauses = searchTokens.map(
+          () =>
+            '(LOWER(sku) LIKE ? OR LOWER(name) LIKE ? OR LOWER(diameter) LIKE ? OR LOWER(category) LIKE ? OR LOWER(sub_group) LIKE ? OR LOWER(standard) LIKE ? OR LOWER(din) LIKE ? OR LOWER(iso_standard) LIKE ? OR LOWER(grade) LIKE ? OR LOWER(finish) LIKE ? OR LOWER(size_formatted) LIKE ? OR LOWER(hsn_code) LIKE ?)'
+        );
+        const tokenParams: any[] = [];
+        for (const token of searchTokens) {
+          const q = `%${token}%`;
+          tokenParams.push(q, q, q, q, q, q, q, q, q, q, q, q);
+        }
+        const unrestrictedRows = await query<any>(
+          `SELECT available_countries FROM products WHERE (${tokenClauses.join(' AND ')}) LIMIT 20`,
+          tokenParams
+        );
+        if (Array.isArray(unrestrictedRows) && unrestrictedRows.length > 0) {
+          const codeSet = new Set<string>();
+          for (const row of unrestrictedRows) {
+            const norm = normalizeAvailableCountries(row.available_countries);
+            norm.split(',').forEach((c) => {
+              if (c && c !== 'ALL') codeSet.add(c);
+            });
+          }
+          const codes = Array.from(codeSet);
+          if (codes.length > 0) {
+            restrictedCountriesInfo = {
+              count: unrestrictedRows.length,
+              countryCodes: codes,
+              countryNames: codes.map((c) => getCountryDisplayName(c)),
+            };
+          }
+        }
+      } catch {}
+    }
+
     return NextResponse.json({
       success: true,
       page,
@@ -504,6 +581,7 @@ export async function GET(request: Request) {
       data: products,
       relatedProducts,
       autoRelaxed,
+      restrictedCountriesInfo,
     });
   } catch (err) {
     console.warn('[Products Paginated API] MySQL failed, fallback to in-memory:', err);
@@ -511,19 +589,27 @@ export async function GET(request: Request) {
 
   // 4. In-Memory Fallback
   const allProducts = getProductsDb();
-  let results = [...allProducts];
+  const countryScopedProducts = activeCountry
+    ? allProducts.filter((p) => isProductAvailableInCountry(p.availableCountries, activeCountry))
+    : allProducts;
+  let results = [...countryScopedProducts];
 
   // Search filtering in memory
+  let memorySearchTokens: string[] = [];
   if (search) {
-    const searchTokens = search
+    memorySearchTokens = search
       .toLowerCase()
+      .replace(/DIN[-\s]?(\d{3,4})/gi, 'DIN $1')
+      .replace(/ISO[-\s]?(\d{4,5})/gi, 'ISO $1')
+      .replace(/\bM\s*(\d{1,2})\b/gi, 'M$1')
+      .replace(/[-(),/]/g, ' ')
       .split(/\s+/)
       .filter((t) => t.length > 0);
 
-    if (searchTokens.length > 0) {
+    if (memorySearchTokens.length > 0) {
       results = results.filter((p) => {
         const searchable = `${p.sku} ${p.name} ${p.diameter || ''} ${p.category || ''} ${p.subGroup || ''} ${p.standard || ''} ${p.din || ''} ${p.grade || ''} ${p.finish || ''} ${p.sizeFormatted || ''}`.toLowerCase();
-        return searchTokens.every((t) => searchable.includes(t));
+        return memorySearchTokens.every((t) => searchable.includes(t));
       });
     }
   }
@@ -653,7 +739,7 @@ export async function GET(request: Request) {
     // 1. Try relaxing category if search query produced 0 in category
     if (search && category && category !== 'all') {
       const searchTokens = search.toLowerCase().split(/\s+/).filter(Boolean);
-      const searchMatches = allProducts.filter((p) => {
+      const searchMatches = countryScopedProducts.filter((p) => {
         const searchable = `${p.sku} ${p.name} ${p.diameter || ''} ${p.category || ''} ${p.subGroup || ''} ${p.standard || ''} ${p.din || ''} ${p.grade || ''} ${p.finish || ''} ${p.sizeFormatted || ''}`.toLowerCase();
         return searchTokens.every((t) => searchable.includes(t));
       });
@@ -672,34 +758,34 @@ export async function GET(request: Request) {
       const catLower = category.toLowerCase().trim();
       let catMatches: Product[] = [];
       if (catLower.includes('threaded rod') || catLower.includes('stud')) {
-        catMatches = allProducts.filter((p) =>
+        catMatches = countryScopedProducts.filter((p) =>
           (p.category || '').toLowerCase().includes('threaded rod') ||
           (p.category || '').toLowerCase().includes('stud') ||
           p.name.toLowerCase().includes('threaded rod') ||
           p.name.toLowerCase().includes('stud')
         );
       } else if (catLower.includes('hex bolt') || catLower === 'bolts') {
-        catMatches = allProducts.filter((p) =>
+        catMatches = countryScopedProducts.filter((p) =>
           (p.category || '').toLowerCase().includes('bolt') ||
           (p.category || '').toLowerCase().includes('screw') ||
           p.name.toLowerCase().includes('bolt') ||
           p.name.toLowerCase().includes('screw')
         );
       } else if (catLower.includes('washer')) {
-        catMatches = allProducts.filter((p) =>
+        catMatches = countryScopedProducts.filter((p) =>
           (p.category || '').toLowerCase().includes('washer') ||
           (p.subGroup || '').toLowerCase().includes('washer') ||
           p.name.toLowerCase().includes('washer')
         );
       } else if (catLower.includes('nut')) {
-        catMatches = allProducts.filter((p) =>
+        catMatches = countryScopedProducts.filter((p) =>
           (p.category || '').toLowerCase().includes('nut') ||
           (p.subGroup || '').toLowerCase().includes('nut') ||
           p.standard === 'DIN 934' ||
           p.name.toLowerCase().includes('nut')
         );
       } else {
-        catMatches = allProducts.filter((p) =>
+        catMatches = countryScopedProducts.filter((p) =>
           (p.category || '').toLowerCase().includes(catLower) || p.name.toLowerCase().includes(catLower)
         );
       }
@@ -731,7 +817,7 @@ export async function GET(request: Request) {
   if (total === 0) {
     if (standard && standard !== 'all') {
       const stdLower = standard.toLowerCase().trim();
-      const stdMatches = allProducts.filter(
+      const stdMatches = countryScopedProducts.filter(
         (p) =>
           (p.standard || '').toLowerCase().includes(stdLower) ||
           (p.din || '').toLowerCase().includes(stdLower) ||
@@ -746,10 +832,10 @@ export async function GET(request: Request) {
       }
     }
     if (fallbackRelated.length === 0 && (search || diameter)) {
-      const diaMatch = (search || '').match(/\b(M\d{1,2}|(?:\d+\/)?\d+["'])\b/i);
+      const diaMatch = (search || '').match(/\b(M\d{1,2})(?=[^a-zA-Z0-9]|x|$)/i) || (search || '').match(/\b((?:\d+\/)?\d+["'])\b/i);
       const targetDia = diaMatch ? diaMatch[1].toUpperCase() : (diameter && diameter !== 'all' ? diameter : null);
       if (targetDia) {
-        const diaMatches = allProducts.filter(
+        const diaMatches = countryScopedProducts.filter(
           (p) => (p.diameter || '').toUpperCase() === targetDia.toUpperCase()
         ).slice(0, 8);
         if (diaMatches.length > 0) {
@@ -763,7 +849,7 @@ export async function GET(request: Request) {
     }
     if (fallbackRelated.length === 0 && category && category !== 'all') {
       const catLower = category.toLowerCase().trim();
-      const catMatches = allProducts.filter(
+      const catMatches = countryScopedProducts.filter(
         (p) => (p.category || '').toLowerCase().includes(catLower)
       ).slice(0, 8);
       if (catMatches.length > 0) {
@@ -781,6 +867,36 @@ export async function GET(request: Request) {
     imageUrl: resolveProductImageUrl(p.imageUrl || p.gdriveImageUrl, p.category, p.name),
   }));
 
+  let fallbackRestrictedCountriesInfo: {
+    count: number;
+    countryCodes: string[];
+    countryNames: string[];
+  } | null = null;
+
+  if (total === 0 && activeCountry && memorySearchTokens.length > 0) {
+    const unrestricted = allProducts.filter((p) => {
+      const searchable = `${p.sku} ${p.name} ${p.diameter || ''} ${p.category || ''} ${p.subGroup || ''} ${p.standard || ''} ${p.din || ''} ${p.grade || ''} ${p.finish || ''} ${p.sizeFormatted || ''}`.toLowerCase();
+      return memorySearchTokens.every((t) => searchable.includes(t));
+    });
+    if (unrestricted.length > 0) {
+      const codeSet = new Set<string>();
+      for (const p of unrestricted) {
+        const norm = normalizeAvailableCountries(p.availableCountries);
+        norm.split(',').forEach((c) => {
+          if (c && c !== 'ALL') codeSet.add(c);
+        });
+      }
+      const codes = Array.from(codeSet);
+      if (codes.length > 0) {
+        fallbackRestrictedCountriesInfo = {
+          count: unrestricted.length,
+          countryCodes: codes,
+          countryNames: codes.map((c) => getCountryDisplayName(c)),
+        };
+      }
+    }
+  }
+
   return NextResponse.json({
     success: true,
     page,
@@ -792,5 +908,6 @@ export async function GET(request: Request) {
     data: sanitizedPageSlice,
     relatedProducts: fallbackRelated,
     autoRelaxed: fallbackAutoRelaxed,
+    restrictedCountriesInfo: fallbackRestrictedCountriesInfo,
   });
 }

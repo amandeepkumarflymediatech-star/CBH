@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import { Product } from './types';
 import { resolveProductImageUrl, extractGoogleDriveId } from './product-image-resolver';
+import { normalizeAvailableCountries } from './country-availability';
 
 export interface SheetSummary {
   name: string;
@@ -426,11 +427,19 @@ export function parseRowToProduct(
   const stockKg = parseFloat((stockPcs * weightPerPcKg).toFixed(2));
   const isInStock = stockPcs > 0;
 
-  // 11. Surplus Lot Flags
+  // 11. Surplus Lot Flags & Target Countries
   const surplusVal = String(getRowValue(row, headerMap, ['surplus', 'issurplus', 'surpluslot'])).toLowerCase();
   const isSurplus = surplusVal === 'true' || surplusVal === 'yes' || surplusVal === '1';
   const discountRaw = getRowValue(row, headerMap, ['surplusdiscount', 'discount', 'discountpct', 'surplusdiscountpct']);
   const surplusDiscountPct = isSurplus ? parseInt(String(discountRaw)) || 35 : 0;
+
+  const rawCountries = getRowValue(row, headerMap, [
+    'availablecountries', 'availablecountry', 'countries', 'country',
+    'targetcountries', 'targetcountry', 'allowedcountries', 'exportcountries', 'market', 'region'
+  ]);
+  const availableCountries = normalizeAvailableCountries(
+    rawCountries !== undefined && rawCountries !== null ? String(rawCountries) : ''
+  );
 
   // 12. Packaging & Logistics
   const pcsPerBox = getRowValue(row, headerMap, ['pcsperbox', 'boxpcs', 'pcsbox'], 60) || '';
@@ -555,6 +564,7 @@ export function parseRowToProduct(
     masterCtnWeightKg: 20,
     brand: 'CBH',
     hsnCode: '73181500',
+    availableCountries,
     imageUrl,
     drawingUrl,
     gdriveImageUrl,
@@ -714,6 +724,7 @@ export function generateFastenersExcelTemplate(): Buffer {
     'Pcs Per Master Carton',
     'Is Surplus',
     'Surplus Discount %',
+    'Available Countries',
     'Image URL',
     'Drawing URL',
     'Description',
@@ -746,6 +757,7 @@ export function generateFastenersExcelTemplate(): Buffer {
       1600,
       'FALSE',
       0,
+      'ALL',
       '/assets/bolt_zinc.jpg',
       '',
       'High-tensile Grade 8.8 hex fastener for structural heavy equipment',
@@ -776,6 +788,7 @@ export function generateFastenersExcelTemplate(): Buffer {
       4000,
       'FALSE',
       0,
+      'Australia',
       '/assets/products/1U_Tqo_2VpVxvv1P7BUPGeHXZe2akS68g.png',
       '',
       'High strength alloy steel internal hex allen cap screw',
@@ -806,6 +819,7 @@ export function generateFastenersExcelTemplate(): Buffer {
       10000,
       'FALSE',
       0,
+      'Australia, UAE',
       '/files/grub-screw-din916.png',
       '',
       'Hardened grub screw with knurled cup point for torque locking',
@@ -836,6 +850,7 @@ export function generateFastenersExcelTemplate(): Buffer {
       400,
       'TRUE',
       25,
+      'ALL',
       '/assets/anchor_bolt.jpg',
       '',
       'Heavy duty structural masonry expansion wedge anchor with washer & nut',
@@ -872,6 +887,7 @@ export function generateFastenersExcelTemplate(): Buffer {
     { wch: 22 }, // Pcs Per Master Carton
     { wch: 14 }, // Is Surplus
     { wch: 20 }, // Surplus Discount %
+    { wch: 26 }, // Available Countries
     { wch: 35 }, // Image URL
     { wch: 35 }, // Drawing URL
     { wch: 45 }, // Description
@@ -902,6 +918,7 @@ export function generateFastenersExcelTemplate(): Buffer {
     ['Lead Time (Days)', 'Optional', '7, 10, 14', 'Production + packing turnaround days.'],
     ['Is Surplus', 'Optional', 'TRUE or FALSE', 'Whether this item is featured in the OEM Surplus Clearance section.'],
     ['Surplus Discount %', 'Optional', '25, 35', 'Percentage discount off standard rates for surplus lots.'],
+    ['Available Countries', 'Optional', 'ALL or Australia, UAE, India, USA', 'Use "ALL" (or leave blank) to display in all countries worldwide, or specify country names/codes (e.g. "Australia" or "AU, AE") to restrict availability.'],
     ['Image URL', 'Optional', '/assets/bolt_zinc.jpg or CDN photo URL', 'If empty, CBH assigns an appropriate category preset photo.'],
   ];
 
