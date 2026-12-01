@@ -62,7 +62,7 @@ export default function TopOpsBar() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <CurrencySelector variant="topbar" />
+          {/* <CurrencySelector variant="topbar" /> */}
           <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <span style={{ color: '#8896A6', fontSize: '11px' }}>Tier Status:</span>
             <span className="badge badge-vip">
